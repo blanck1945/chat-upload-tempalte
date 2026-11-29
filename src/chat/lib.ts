@@ -1,0 +1,198 @@
+export type ChatAttachment = {
+  url: string
+  name: string
+  contentType: string
+  bytes: number
+}
+
+export type ChatMessage = {
+  id: string
+  author: string
+  body: string
+  attachments?: ChatAttachment[]
+  createdAt: string
+}
+
+export type PendingFile = {
+  id: string
+  file: File
+  previewUrl?: string
+}
+
+export const MAX_AUTHOR_LEN = 80
+export const MAX_BODY_LEN = 20_000
+export const MAX_ATTACHMENTS = 5
+export const MAX_FILE_BYTES = 10 * 1024 * 1024
+export const PAGE_SIZE = 10
+export const ALLOWED_EXT = /\.(png|jpe?g|mp4|zip)$/i
+export const AUTHOR_KEY = 'email-templates:chat-author'
+const MINE_KEY = 'email-templates:chat-mine'
+
+export function formatWhen(iso: string): string {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return iso
+  return d.toLocaleString('es-AR', {
+    dateStyle: 'short',
+    timeStyle: 'short',
+  })
+}
+
+export function formatTime(iso: string): string {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  return d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })
+}
+
+export function dayLabel(iso: string): string {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return iso
+  const now = new Date()
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const startOfDay = new Date(d.getFullYear(), d.getMonth(), d.getDate())
+  const diffDays = Math.round(
+    (startOfToday.getTime() - startOfDay.getTime()) / 86_400_000,
+  )
+  if (diffDays === 0) return 'Hoy'
+  if (diffDays === 1) return 'Ayer'
+  return d
+    .toLocaleDateString('es-AR', {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+    })
+    .replace(/\./g, '')
+}
+
+export function formatBytes(n: number): string {
+  if (n < 1024) return `${n} B`
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`
+}
+
+export function isImage(contentType: string, name: string): boolean {
+  return contentType.startsWith('image/') || /\.(png|jpe?g)$/i.test(name)
+}
+
+export function isVideo(contentType: string, name: string): boolean {
+  return (
+    contentType === 'video/mp4' ||
+    contentType.startsWith('video/') ||
+    /\.mp4$/i.test(name)
+  )
+}
+
+export function initials(name: string): string {
+  const t = name.trim()
+  if (!t) return '·'
+  const parts = t.split(/\s+/).filter(Boolean)
+  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase()
+  return (parts[0]![0]! + parts[1]![0]!).toUpperCase()
+}
+
+const AV_HUES = [
+  'var(--av-1)',
+  'var(--av-2)',
+  'var(--av-3)',
+  'var(--av-4)',
+  'var(--av-5)',
+  'var(--av-6)',
+] as const
+
+export function hueFor(name: string): string {
+  let h = 0
+  const s = name.trim() || 'anon'
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0
+  return AV_HUES[h % AV_HUES.length]!
+}
+
+export function displayAuthor(author: string): string {
+  return author.trim() ? author.trim() : 'Anónimo'
+}
+
+export function loadMine(): Set<string> {
+  try {
+    return new Set(
+      JSON.parse(localStorage.getItem(MINE_KEY) || '[]') as string[],
+    )
+  } catch {
+    return new Set()
+  }
+}
+
+export function saveMine(prev: Set<string>, id: string): Set<string> {
+  const arr = [...prev, id].slice(-300)
+  try {
+    localStorage.setItem(MINE_KEY, JSON.stringify(arr))
+  } catch {
+    /* ignore */
+  }
+  return new Set(arr)
+}
+
+export async function downloadAttachment(a: ChatAttachment): Promise<void> {
+  try {
+    const res = await fetch(a.url)
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    const blob = await res.blob()
+    const objectUrl = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = objectUrl
+    link.download = a.name || 'adjunto'
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(objectUrl)
+  } catch {
+    window.open(a.url, '_blank', 'noopener,noreferrer')
+  }
+}
+
+export async function uploadViaPresign(file: File): Promise<ChatAttachment> {
+  const contentType =
+    file.type ||
+    (/\.png$/i.test(file.name)
+      ? 'image/png'
+      : /\.jpe?g$/i.test(file.name)
+        ? 'image/jpeg'
+        : /\.mp4$/i.test(file.name)
+          ? 'video/mp4'
+          : 'application/zip')
+  const res = await fetch('/api/upload', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      filename: file.name,
+      contentType,
+      bytes: file.size,
+    }),
+  })
+  const data = (await res.json()) as {
+    ok?: boolean
+    uploadUrl?: string
+    url?: string
+    name?: string
+    contentType?: string
+    bytes?: number
+    error?: string
+  }
+  if (!res.ok || !data.ok || !data.uploadUrl || !data.url) {
+    throw new Error(data.error || `No se pudo preparar ${file.name}`)
+  }
+  const put = await fetch(data.uploadUrl, {
+    method: 'PUT',
+    headers: { 'Content-Type': contentType },
+    body: file,
+  })
+  if (!put.ok) {
+    throw new Error(
+      `S3 rechazó ${file.name} (${put.status}). Revisá CORS del bucket.`,
+    )
+  }
+  return {
+    url: data.url,
+    name: data.name || file.name,
+    contentType: data.contentType || contentType,
+    bytes: data.bytes || file.size,
+  }
+}

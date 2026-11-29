@@ -151,6 +151,29 @@ export async function listChatMessages(opts?: {
   }
 }
 
+/** Mensajes más nuevos que `after` (ISO), más reciente primero. */
+export async function listChatMessagesSince(
+  after: string,
+  limit = 20,
+): Promise<ChatMessage[]> {
+  const db = getTurso()
+  await ensureChatSchema(db)
+  const capped = Math.min(MAX_CHAT_LIMIT, Math.max(1, limit))
+  const since = after.trim()
+  if (!since) return []
+  const result = await db.execute({
+    sql: `
+      SELECT id, author, body, attachments, created_at
+      FROM chat_messages
+      WHERE created_at > ?
+      ORDER BY created_at DESC
+      LIMIT ?
+    `,
+    args: [since, capped],
+  })
+  return mapRows(result.rows as Array<Record<string, unknown>>)
+}
+
 export async function insertChatMessage(input: {
   author: string
   body: string

@@ -1,76 +1,37 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type DragEvent,
+  type FormEvent,
+} from 'react'
+import { ChatHeader } from './chat/ChatHeader'
+import { Composer } from './chat/Composer'
+import { Timeline } from './chat/Timeline'
+import {
+  ALLOWED_EXT,
+  loadMine,
+  MAX_ATTACHMENTS,
+  MAX_FILE_BYTES,
+  PAGE_SIZE,
+  saveMine,
+  uploadViaPresign,
+  type ChatAttachment,
+  type ChatMessage,
+  type PendingFile,
+} from './chat/lib'
 
-type ChatAttachment = {
-  url: string
-  name: string
-  contentType: string
-  bytes: number
+type Props = {
+  userEmail: string
+  onLogout: () => void
 }
 
-type ChatMessage = {
-  id: string
-  author: string
-  body: string
-  attachments?: ChatAttachment[]
-  createdAt: string
-}
-
-type PendingFile = {
-  id: string
-  file: File
-  previewUrl?: string
-}
-
-const MAX_AUTHOR_LEN = 80
-const MAX_BODY_LEN = 20_000
-const MAX_ATTACHMENTS = 5
-const MAX_FILE_BYTES = 10 * 1024 * 1024
-const PAGE_SIZE = 10
-const ALLOWED_EXT = /\.(png|jpe?g|zip)$/i
-const AUTHOR_KEY = 'email-templates:chat-author'
-
-function formatWhen(iso: string): string {
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return iso
-  return d.toLocaleString('es-AR', {
-    dateStyle: 'short',
-    timeStyle: 'short',
-  })
-}
-
-function formatBytes(n: number): string {
-  if (n < 1024) return `${n} B`
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`
-  return `${(n / (1024 * 1024)).toFixed(1)} MB`
-}
-
-function isImage(contentType: string, name: string): boolean {
-  return (
-    contentType.startsWith('image/') || /\.(png|jpe?g)$/i.test(name)
-  )
-}
-
-async function fileToBase64(file: File): Promise<string> {
-  const buf = await file.arrayBuffer()
-  let binary = ''
-  const bytes = new Uint8Array(buf)
-  const chunk = 0x8000
-  for (let i = 0; i < bytes.length; i += chunk) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunk))
-  }
-  return btoa(binary)
-}
-
-export function ChatPage() {
+export function ChatPage({ userEmail, onLogout }: Props) {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [hasMore, setHasMore] = useState(false)
-  const [author, setAuthor] = useState(() => {
-    try {
-      return localStorage.getItem(AUTHOR_KEY) ?? ''
-    } catch {
-      return ''
-    }
-  })
+  const [mineIds, setMineIds] = useState(() => loadMine())
+  const [animateIds, setAnimateIds] = useState<Set<string>>(() => new Set())
   const [body, setBody] = useState('')
   const [pending, setPending] = useState<PendingFile[]>([])
   const [loading, setLoading] = useState(true)
@@ -78,12 +39,69 @@ export function ChatPage() {
   const [sending, setSending] = useState(false)
   const [toast, setToast] = useState('')
   const [error, setError] = useState('')
+  const [live, setLive] = useState(false)
+  const [dragging, setDragging] = useState(false)
+  const [tabHidden, setTabHidden] = useState(
+    () => document.visibilityState === 'hidden',
+  )
+
   const fileRef = useRef<HTMLInputElement>(null)
+  const newestAtRef = useRef<string>('')
+  const knownRef = useRef<Set<string>>(new Set())
+  const firstLoadMarked = useRef(false)
+  const stickToBottomRef = useRef(true)
+  const dragDepthRef = useRef(0)
+  const shellRef = useRef<HTMLDivElement>(null)
+  const markKnown = useCallback((ids: string[]) => {
+    for (const id of ids) knownRef.current.add(id)
+  }, [])
+
+  const trackNewMessages = useCallback((incoming: ChatMessage[]) => {
+    const fresh: string[] = []
+    for (const m of incoming) {
+      if (!knownRef.current.has(m.id)) {
+        knownRef.current.add(m.id)
+        fresh.push(m.id)
+      }
+    }
+    if (fresh.length) {
+      setAnimateIds((prev) => {
+        const next = new Set(prev)
+        for (const id of fresh) next.add(id)
+        return next
+      })
+    }
+  }, [])
+
+  const mergeMessages = useCallback(
+    (incoming: ChatMessage[], fromNetwork = true) => {
+      if (!incoming.length) return
+      if (fromNetwork) trackNewMessages(incoming)
+      setMessages((prev) => {
+        const seen = new Set(prev.map((m) => m.id))
+        const fresh = incoming.filter((m) => !seen.has(m.id))
+        if (!fresh.length) return prev
+        const next = [...fresh, ...prev]
+        next.sort(
+          (a, b) =>
+            new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+        )
+        const top = next[0]?.createdAt
+        if (top && top > (newestAtRef.current || '')) {
+          newestAtRef.current = top
+        }
+        return next
+      })
+    },
+    [trackNewMessages],
+  )
 
   const loadLatest = useCallback(async (silent = false) => {
     if (!silent) setLoading(true)
     try {
-      const res = await fetch(`/api/chat?limit=${PAGE_SIZE}`)
+      const res = await fetch(`/api/chat?limit=${PAGE_SIZE}`, {
+        credentials: 'include',
+      })
       const data = (await res.json()) as {
         ok?: boolean
         messages?: ChatMessage[]
@@ -93,15 +111,23 @@ export function ChatPage() {
       if (!res.ok || !data.ok) {
         throw new Error(data.error || 'No se pudieron cargar los mensajes')
       }
-      setMessages(data.messages ?? [])
+      const list = data.messages ?? []
+      if (!firstLoadMarked.current) {
+        markKnown(list.map((m) => m.id))
+        firstLoadMarked.current = true
+      } else if (!silent) {
+        markKnown(list.map((m) => m.id))
+      }
+      setMessages(list)
       setHasMore(Boolean(data.hasMore))
+      if (list[0]?.createdAt) newestAtRef.current = list[0].createdAt
       setError('')
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     } finally {
       if (!silent) setLoading(false)
     }
-  }, [])
+  }, [markKnown])
 
   const loadOlder = useCallback(async () => {
     const oldest = messages[messages.length - 1]
@@ -113,7 +139,7 @@ export function ChatPage() {
         limit: String(PAGE_SIZE),
         before: oldest.createdAt,
       })
-      const res = await fetch(`/api/chat?${qs}`)
+      const res = await fetch(`/api/chat?${qs}`, { credentials: 'include' })
       const data = (await res.json()) as {
         ok?: boolean
         messages?: ChatMessage[]
@@ -124,6 +150,7 @@ export function ChatPage() {
         throw new Error(data.error || 'No se pudieron cargar mensajes anteriores')
       }
       const incoming = data.messages ?? []
+      markKnown(incoming.map((m) => m.id))
       setMessages((prev) => {
         const seen = new Set(prev.map((m) => m.id))
         return [...prev, ...incoming.filter((m) => !seen.has(m.id))]
@@ -135,16 +162,61 @@ export function ChatPage() {
     } finally {
       setLoadingOlder(false)
     }
-  }, [hasMore, loadingOlder, messages])
+  }, [hasMore, loadingOlder, messages, markKnown])
 
   useEffect(() => {
     void loadLatest()
     const onVisible = () => {
+      setTabHidden(document.visibilityState === 'hidden')
       if (document.visibilityState === 'visible') void loadLatest(true)
     }
     document.addEventListener('visibilitychange', onVisible)
     return () => document.removeEventListener('visibilitychange', onVisible)
   }, [loadLatest])
+
+  useEffect(() => {
+    let closed = false
+    let es: EventSource | null = null
+    let retryTimer: ReturnType<typeof setTimeout> | undefined
+
+    const connect = () => {
+      if (closed) return
+      const after =
+        newestAtRef.current || new Date(Date.now() - 60_000).toISOString()
+      es = new EventSource(
+        `/api/chat-stream?after=${encodeURIComponent(after)}`,
+      )
+      es.addEventListener('ready', () => setLive(true))
+      es.addEventListener('messages', (ev) => {
+        try {
+          const data = JSON.parse((ev as MessageEvent).data) as {
+            messages?: ChatMessage[]
+          }
+          mergeMessages(data.messages ?? [], true)
+        } catch {
+          /* ignore */
+        }
+      })
+      es.addEventListener('bye', () => {
+        setLive(false)
+        es?.close()
+        retryTimer = setTimeout(connect, 400)
+      })
+      es.onerror = () => {
+        setLive(false)
+        es?.close()
+        retryTimer = setTimeout(connect, 1500)
+      }
+    }
+
+    connect()
+    return () => {
+      closed = true
+      setLive(false)
+      if (retryTimer) clearTimeout(retryTimer)
+      es?.close()
+    }
+  }, [mergeMessages])
 
   useEffect(() => {
     if (!toast) return
@@ -160,12 +232,13 @@ export function ChatPage() {
     }
   }, [pending])
 
-  const addFiles = (list: FileList | null) => {
-    if (!list?.length) return
+  const addFiles = useCallback((list: FileList | File[]) => {
+    const files = Array.from(list)
+    if (!files.length) return
     const next: PendingFile[] = []
-    for (const file of Array.from(list)) {
+    for (const file of files) {
       if (!ALLOWED_EXT.test(file.name)) {
-        setToast(`Tipo no permitido: ${file.name} (solo png, jpg, zip)`)
+        setToast(`Tipo no permitido: ${file.name} (solo png, jpg, mp4, zip)`)
         continue
       }
       if (file.size > MAX_FILE_BYTES) {
@@ -175,14 +248,14 @@ export function ChatPage() {
       next.push({
         id: `${file.name}-${file.size}-${file.lastModified}-${Math.random()}`,
         file,
-        previewUrl: /\.(png|jpe?g)$/i.test(file.name)
+        previewUrl: /\.(png|jpe?g|mp4)$/i.test(file.name)
           ? URL.createObjectURL(file)
           : undefined,
       })
     }
     setPending((prev) => [...prev, ...next].slice(0, MAX_ATTACHMENTS))
     if (fileRef.current) fileRef.current.value = ''
-  }
+  }, [])
 
   const removePending = (id: string) => {
     setPending((prev) => {
@@ -192,51 +265,30 @@ export function ChatPage() {
     })
   }
 
+  const hasPendingPhotos = pending.some((p) =>
+    /\.(png|jpe?g)$/i.test(p.file.name),
+  )
+
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    const nombre = author.trim()
     const mensaje = body.trim()
-    if (!nombre || sending) return
+    if (sending) return
     if (!mensaje && pending.length === 0) return
 
     setSending(true)
     try {
       const attachments: ChatAttachment[] = []
       for (const item of pending) {
-        const dataBase64 = await fileToBase64(item.file)
-        const res = await fetch('/api/upload', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            filename: item.file.name,
-            contentType: item.file.type || undefined,
-            dataBase64,
-          }),
-        })
-        const data = (await res.json()) as {
-          ok?: boolean
-          url?: string
-          name?: string
-          contentType?: string
-          bytes?: number
-          error?: string
-        }
-        if (!res.ok || !data.ok || !data.url) {
-          throw new Error(data.error || `No se pudo subir ${item.file.name}`)
-        }
-        attachments.push({
-          url: data.url,
-          name: data.name || item.file.name,
-          contentType: data.contentType || item.file.type || 'application/octet-stream',
-          bytes: data.bytes || item.file.size,
-        })
+        attachments.push(await uploadViaPresign(item.file))
       }
 
       const res = await fetch('/api/chat', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          author: nombre,
+          // Prod antiguo aún lee author; la API nueva lo pisa con session email.
+          author: userEmail,
           body: mensaje,
           attachments,
         }),
@@ -249,22 +301,21 @@ export function ChatPage() {
       if (!res.ok || !data.ok || !data.message) {
         throw new Error(data.error || 'No se pudo enviar')
       }
-      try {
-        localStorage.setItem(AUTHOR_KEY, nombre)
-      } catch {
-        /* ignore */
-      }
       setBody('')
       for (const p of pending) {
         if (p.previewUrl) URL.revokeObjectURL(p.previewUrl)
       }
       setPending([])
-      setMessages((prev) => [
-        data.message!,
-        ...prev.filter((m) => m.id !== data.message!.id),
-      ])
-      setToast('Mensaje publicado')
+      setMineIds((s) => saveMine(s, data.message!.id))
+      mergeMessages([data.message!], true)
       setError('')
+      stickToBottomRef.current = true
+      window.setTimeout(() => {
+        const ta = shellRef.current?.querySelector<HTMLTextAreaElement>(
+          '.composer-input',
+        )
+        ta?.focus()
+      }, 0)
     } catch (err) {
       setToast(err instanceof Error ? err.message : String(err))
     } finally {
@@ -273,158 +324,98 @@ export function ChatPage() {
   }
 
   const canSend =
-    author.trim().length > 0 &&
-    (body.trim().length > 0 || pending.length > 0) &&
-    !sending
+    (body.trim().length > 0 || pending.length > 0) && !sending
+
+  const onDragEnter = (e: DragEvent) => {
+    if (!e.dataTransfer.types.includes('Files')) return
+    e.preventDefault()
+    dragDepthRef.current += 1
+    setDragging(true)
+  }
+
+  const onDragOver = (e: DragEvent) => {
+    if (!e.dataTransfer.types.includes('Files')) return
+    e.preventDefault()
+  }
+
+  const onDragLeave = (e: DragEvent) => {
+    if (!e.dataTransfer.types.includes('Files')) return
+    dragDepthRef.current -= 1
+    if (dragDepthRef.current <= 0) {
+      dragDepthRef.current = 0
+      setDragging(false)
+    }
+  }
+
+  const onDrop = (e: DragEvent) => {
+    e.preventDefault()
+    dragDepthRef.current = 0
+    setDragging(false)
+    if (e.dataTransfer.files.length) addFiles(e.dataTransfer.files)
+  }
+
+  const onImageLoaded = useCallback(() => {
+    if (!stickToBottomRef.current) return
+    const el = shellRef.current?.querySelector<HTMLElement>('.timeline')
+    if (el) el.scrollTop = el.scrollHeight
+  }, [])
+
+  const clearAnimate = useCallback((id: string) => {
+    setAnimateIds((prev) => {
+      if (!prev.has(id)) return prev
+      const next = new Set(prev)
+      next.delete(id)
+      return next
+    })
+  }, [])
 
   return (
-    <div className="page">
-      <header className="header">
-        <h1>Chat</h1>
-        <p>
-          Réplica del chat de email-templates con adjuntos png, jpg y zip (máx{' '}
-          {MAX_ATTACHMENTS} archivos · 10 MB c/u).
-        </p>
-      </header>
+    <div
+      ref={shellRef}
+      className="shell"
+      data-hidden={tabHidden ? '1' : '0'}
+      onDragEnter={onDragEnter}
+      onDragOver={onDragOver}
+      onDragLeave={onDragLeave}
+      onDrop={onDrop}
+    >
+      <ChatHeader live={live} userEmail={userEmail} onLogout={onLogout} />
+      <Timeline
+        messages={messages}
+        mineIds={mineIds}
+        animateIds={animateIds}
+        hasMore={hasMore}
+        loadingOlder={loadingOlder}
+        onLoadOlder={() => void loadOlder()}
+        loading={loading}
+        error={error}
+        onRetry={() => void loadLatest()}
+        onClearAnimate={clearAnimate}
+        stickToBottomRef={stickToBottomRef}
+        onImageLoaded={onImageLoaded}
+      />
+      <Composer
+        userEmail={userEmail}
+        body={body}
+        setBody={setBody}
+        pending={pending}
+        removePending={removePending}
+        hasPendingPhotos={hasPendingPhotos}
+        canSend={canSend}
+        sending={sending}
+        onSubmit={onSubmit}
+        fileRef={fileRef}
+        addFiles={addFiles}
+      />
 
-      <form className="card" onSubmit={onSubmit}>
-        <label className="field">
-          <span>Tu nombre</span>
-          <input
-            className="input"
-            value={author}
-            onChange={(e) => setAuthor(e.target.value.slice(0, MAX_AUTHOR_LEN))}
-            maxLength={MAX_AUTHOR_LEN}
-            required
-            placeholder="Ej. Ana"
-          />
-        </label>
-        <label className="field">
-          <span>Mensaje</span>
-          <textarea
-            className="input"
-            value={body}
-            onChange={(e) => setBody(e.target.value.slice(0, MAX_BODY_LEN))}
-            maxLength={MAX_BODY_LEN}
-            rows={5}
-            placeholder="Escribí un mensaje… (opcional si adjuntás archivos)"
-          />
-          <span className="hint">
-            {body.length.toLocaleString('es-AR')} /{' '}
-            {MAX_BODY_LEN.toLocaleString('es-AR')}
-          </span>
-        </label>
-
-        <div className="field">
-          <span>Archivos (png, jpg, zip)</span>
-          <input
-            ref={fileRef}
-            type="file"
-            accept=".png,.jpg,.jpeg,.zip,image/png,image/jpeg,application/zip"
-            multiple
-            onChange={(e) => addFiles(e.target.files)}
-          />
-          {pending.length > 0 ? (
-            <div className="pending">
-              {pending.map((p) => (
-                <span key={p.id} className="pending-item">
-                  {p.previewUrl ? (
-                    <img src={p.previewUrl} alt="" width={28} height={28} />
-                  ) : null}
-                  <span>
-                    {p.file.name} · {formatBytes(p.file.size)}
-                  </span>
-                  <button
-                    type="button"
-                    aria-label={`Quitar ${p.file.name}`}
-                    onClick={() => removePending(p.id)}
-                  >
-                    ×
-                  </button>
-                </span>
-              ))}
-            </div>
-          ) : null}
+      {dragging ? (
+        <div className="drop-overlay" aria-hidden="true">
+          <p className="drop-title">Soltá para adjuntar</p>
+          <p className="drop-meta">png · jpg · mp4 · zip</p>
         </div>
+      ) : null}
 
-        <div className="row" style={{ justifyContent: 'flex-end' }}>
-          <button type="submit" className="btn btn-primary" disabled={!canSend}>
-            {sending ? 'Publicando…' : 'Publicar'}
-          </button>
-        </div>
-      </form>
-
-      <section className="card">
-        <div className="row">
-          <h2 className="section-title">Mensajes</h2>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => void loadLatest()}
-            disabled={loading}
-          >
-            Actualizar
-          </button>
-        </div>
-
-        {error ? <p className="error">{error}</p> : null}
-        {loading && messages.length === 0 ? (
-          <p className="muted">Cargando…</p>
-        ) : null}
-        {!loading && !error && messages.length === 0 ? (
-          <p className="muted">Todavía no hay mensajes. Sé el primero.</p>
-        ) : null}
-
-        <ul className="msg-list">
-          {messages.map((m) => (
-            <li key={m.id} className="msg">
-              <div className="msg-meta">
-                <span className="msg-author">{m.author}</span>
-                <time className="msg-time" dateTime={m.createdAt}>
-                  {formatWhen(m.createdAt)}
-                </time>
-              </div>
-              {m.body ? <p className="msg-body">{m.body}</p> : null}
-              {m.attachments && m.attachments.length > 0 ? (
-                <div className="attachments">
-                  {m.attachments.map((a) => (
-                    <a
-                      key={`${m.id}-${a.url}`}
-                      className="attach"
-                      href={a.url}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      {isImage(a.contentType, a.name) ? (
-                        <img src={a.url} alt="" />
-                      ) : null}
-                      <span className="attach-name">
-                        {a.name}
-                        {a.bytes ? ` · ${formatBytes(a.bytes)}` : ''}
-                      </span>
-                    </a>
-                  ))}
-                </div>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-
-        {hasMore ? (
-          <div className="center">
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => void loadOlder()}
-              disabled={loadingOlder || loading}
-            >
-              {loadingOlder ? 'Cargando…' : 'Cargar mensajes anteriores'}
-            </button>
-          </div>
-        ) : null}
-      </section>
-
-      {toast ? <div className="toast">{toast}</div> : null}
+      {toast ? <div className="toast" role="status">{toast}</div> : null}
     </div>
   )
 }

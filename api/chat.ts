@@ -1,4 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
+import { requireUser } from '../lib/auth.js'
+import { applyCors } from '../lib/cors.js'
 import {
   DEFAULT_CHAT_LIMIT,
   insertChatMessage,
@@ -9,6 +11,10 @@ import {
   type ChatAttachment,
 } from '../lib/turso.js'
 
+const DEFAULT_BUCKET = 'boogiepop-email-builder-653876198281'
+const DEFAULT_REGION = 'us-east-1'
+const DEFAULT_PREFIX = 'chat-attachments'
+
 type PostBody = {
   author?: string
   body?: string
@@ -17,10 +23,22 @@ type PostBody = {
   attachments?: ChatAttachment[]
 }
 
-function cors(res: VercelResponse): void {
-  res.setHeader('Access-Control-Allow-Origin', '*')
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+function allowedAttachmentUrl(url: string): boolean {
+  try {
+    const u = new URL(url)
+    if (u.protocol !== 'https:') return false
+    const bucket = process.env.EMAIL_S3_BUCKET?.trim() || DEFAULT_BUCKET
+    const region = process.env.EMAIL_S3_REGION?.trim() || DEFAULT_REGION
+    const prefix = (
+      process.env.EMAIL_S3_PREFIX?.trim() || DEFAULT_PREFIX
+    ).replace(/^\/+|\/+$/g, '')
+    const expectedHost = `${bucket}.s3.${region}.amazonaws.com`
+    if (u.hostname !== expectedHost) return false
+    const path = decodeURIComponent(u.pathname.replace(/^\//, ''))
+    return path.startsWith(`${prefix}/`)
+  } catch {
+    return false
+  }
 }
 
 function normalizeAttachments(raw: unknown): ChatAttachment[] {
@@ -43,19 +61,22 @@ function normalizeAttachments(raw: unknown): ChatAttachment[] {
         bytes: Number(item.bytes) || 0,
       }
     })
-    .filter((a) => a.url.startsWith('https://') && a.name)
+    .filter((a) => allowedAttachmentUrl(a.url) && a.name)
 }
 
 export default async function handler(
   req: VercelRequest,
   res: VercelResponse,
 ): Promise<void> {
-  cors(res)
+  applyCors(req, res, 'GET, POST, OPTIONS')
 
   if (req.method === 'OPTIONS') {
     res.status(204).end()
     return
   }
+
+  const user = await requireUser(req, res)
+  if (!user) return
 
   try {
     if (req.method === 'GET') {
@@ -70,21 +91,11 @@ export default async function handler(
 
     if (req.method === 'POST') {
       const payload = (req.body ?? {}) as PostBody
-      const author = (payload.author ?? payload.nombre ?? '').trim()
+      // Autor = email de la sesión (no se confía en el body).
+      const author = user.email.slice(0, MAX_AUTHOR_LEN)
       const body = (payload.body ?? payload.mensaje ?? '').trim()
       const attachments = normalizeAttachments(payload.attachments)
 
-      if (!author) {
-        res.status(400).json({ ok: false, error: 'Nombre requerido' })
-        return
-      }
-      if (author.length > MAX_AUTHOR_LEN) {
-        res.status(400).json({
-          ok: false,
-          error: `Nombre demasiado largo (máx ${MAX_AUTHOR_LEN}).`,
-        })
-        return
-      }
       if (!body && attachments.length === 0) {
         res.status(400).json({
           ok: false,

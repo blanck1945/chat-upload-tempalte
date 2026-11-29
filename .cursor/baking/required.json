@@ -1,0 +1,9 @@
+{
+  "bakingRequired": true,
+  "strict": true,
+  "dogfood": false,
+  "noDirect": false,
+  "alwaysUseBaking": false,
+  "createdAt": "2026-11-22T20:33:27.012Z",
+  "note": "Implementation must use Baking-AI 100% (ROUTER + handoff + metrics). Gate-out only for read-only Q&A with no repo edits."
+}

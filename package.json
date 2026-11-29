@@ -1,17 +1,21 @@
 {
   "name": "email-templates-chat",
   "private": true,
-  "version": "0.1.0",
+  "version": "2.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "schema": "node scripts/ensure-chat-schema.mjs"
+    "schema": "node scripts/ensure-chat-schema.mjs",
+    "verify-ui": "node scripts/verify-ui.mjs",
+    "verify": "npm run verify-ui && npm run build"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1108.0",
+    "@aws-sdk/s3-request-presigner": "^3.1175.0",
     "@libsql/client": "^0.15.15",
+    "jose": "^5.10.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },

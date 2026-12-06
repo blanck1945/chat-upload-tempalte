@@ -1,11 +1,11 @@
 import {
   useEffect,
   useRef,
+  useState,
   type ClipboardEvent,
   type Dispatch,
   type FormEvent,
   type KeyboardEvent,
-  type RefObject,
   type SetStateAction,
 } from 'react'
 import { MAX_BODY_LEN, type PendingFile } from './lib'
@@ -21,9 +21,11 @@ type Props = {
   canSend: boolean
   sending: boolean
   onSubmit: (e: FormEvent) => void
-  fileRef: RefObject<HTMLInputElement | null>
   addFiles: (list: FileList | File[]) => void
 }
+
+const ACCEPT_MEDIA = 'image/png,image/jpeg,.png,.jpg,.jpeg,video/mp4,.mp4'
+const ACCEPT_DOCS = '.zip,application/zip,application/x-zip-compressed'
 
 const MAX_TA_PX = 9.5 * 16
 
@@ -37,11 +39,14 @@ export function Composer({
   canSend,
   sending,
   onSubmit,
-  fileRef,
   addFiles,
 }: Props) {
   const taRef = useRef<HTMLTextAreaElement>(null)
   const formRef = useRef<HTMLFormElement>(null)
+  const mediaRef = useRef<HTMLInputElement>(null)
+  const docsRef = useRef<HTMLInputElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const [attachOpen, setAttachOpen] = useState(false)
   const coarse =
     typeof window !== 'undefined' &&
     window.matchMedia('(pointer: coarse)').matches
@@ -56,6 +61,15 @@ export function Composer({
   useEffect(() => {
     grow()
   }, [body])
+
+  useEffect(() => {
+    if (!attachOpen) return
+    const onDoc = (e: MouseEvent) => {
+      if (!menuRef.current?.contains(e.target as Node)) setAttachOpen(false)
+    }
+    document.addEventListener('mousedown', onDoc)
+    return () => document.removeEventListener('mousedown', onDoc)
+  }, [attachOpen])
 
   const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
     const files = e.clipboardData.files
@@ -75,6 +89,21 @@ export function Composer({
       e.preventDefault()
       if (canSend && formRef.current) formRef.current.requestSubmit()
     }
+  }
+
+  const pickMedia = () => {
+    setAttachOpen(false)
+    mediaRef.current?.click()
+  }
+
+  const pickDocs = () => {
+    setAttachOpen(false)
+    docsRef.current?.click()
+  }
+
+  const onFileChange = (input: HTMLInputElement) => {
+    if (input.files) addFiles(input.files)
+    input.value = ''
   }
 
   return (
@@ -121,14 +150,36 @@ export function Composer({
       ) : null}
 
       <div className="composer-row">
-        <button
-          type="button"
-          className="btn-clip"
-          aria-label="Adjuntar archivo"
-          onClick={() => fileRef.current?.click()}
-        >
-          <PaperclipIcon />
-        </button>
+        <div className="attach-wrap" ref={menuRef}>
+          <button
+            type="button"
+            className="btn-clip"
+            aria-label="Adjuntar"
+            aria-expanded={attachOpen}
+            aria-haspopup="menu"
+            onClick={() => setAttachOpen((o) => !o)}
+          >
+            <PaperclipIcon />
+          </button>
+          {attachOpen ? (
+            <div className="attach-menu" role="menu">
+              <button
+                type="button"
+                role="menuitem"
+                onClick={pickMedia}
+              >
+                Fotos y videos
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={pickDocs}
+              >
+                Documentos (ZIP)
+              </button>
+            </div>
+          ) : null}
+        </div>
         <textarea
           ref={taRef}
           className="composer-input"
@@ -164,14 +215,20 @@ export function Composer({
       ) : null}
 
       <input
-        ref={fileRef}
+        ref={mediaRef}
         type="file"
         className="sr-only"
-        accept=".png,.jpg,.jpeg,.mp4,.zip,image/png,image/jpeg,video/mp4,application/zip"
+        accept={ACCEPT_MEDIA}
         multiple
-        onChange={(e) => {
-          if (e.target.files) addFiles(e.target.files)
-        }}
+        onChange={(e) => onFileChange(e.currentTarget)}
+      />
+      <input
+        ref={docsRef}
+        type="file"
+        className="sr-only"
+        accept={ACCEPT_DOCS}
+        multiple
+        onChange={(e) => onFileChange(e.currentTarget)}
       />
     </form>
   )

@@ -58,7 +58,7 @@ export default async function handler(
   try {
     while (Date.now() - started < HOLD_MS) {
       if (res.writableEnded || res.destroyed) break
-      const messages = await listChatMessagesSince(after, 20)
+      const { messages } = await listChatMessagesSince(after, 20)
       if (messages.length > 0) {
         // messages[0] es el más reciente
         after = messages[0].createdAt

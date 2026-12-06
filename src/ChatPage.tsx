@@ -6,6 +6,8 @@ import {
   type DragEvent,
   type FormEvent,
 } from 'react'
+import type { AuthUser } from './App'
+import { AgentsPanel } from './chat/AgentsPanel'
 import { ChatHeader } from './chat/ChatHeader'
 import { Composer } from './chat/Composer'
 import { Timeline } from './chat/Timeline'
@@ -23,11 +25,13 @@ import {
 } from './chat/lib'
 
 type Props = {
-  userEmail: string
+  user: AuthUser
   onLogout: () => void
+  onUserChange: (user: AuthUser) => void
 }
 
-export function ChatPage({ userEmail, onLogout }: Props) {
+export function ChatPage({ user, onLogout, onUserChange }: Props) {
+  const userEmail = user.email
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [hasMore, setHasMore] = useState(false)
   const [mineIds, setMineIds] = useState(() => loadMine())
@@ -44,8 +48,8 @@ export function ChatPage({ userEmail, onLogout }: Props) {
   const [tabHidden, setTabHidden] = useState(
     () => document.visibilityState === 'hidden',
   )
+  const [agentsOpen, setAgentsOpen] = useState(false)
 
-  const fileRef = useRef<HTMLInputElement>(null)
   const newestAtRef = useRef<string>('')
   const knownRef = useRef<Set<string>>(new Set())
   const firstLoadMarked = useRef(false)
@@ -254,7 +258,6 @@ export function ChatPage({ userEmail, onLogout }: Props) {
       })
     }
     setPending((prev) => [...prev, ...next].slice(0, MAX_ATTACHMENTS))
-    if (fileRef.current) fileRef.current.value = ''
   }, [])
 
   const removePending = (id: string) => {
@@ -379,7 +382,15 @@ export function ChatPage({ userEmail, onLogout }: Props) {
       onDragLeave={onDragLeave}
       onDrop={onDrop}
     >
-      <ChatHeader live={live} userEmail={userEmail} onLogout={onLogout} />
+      <ChatHeader
+        live={live}
+        userEmail={userEmail}
+        username={user.username}
+        onLogout={onLogout}
+        onOpenAgents={() => setAgentsOpen(true)}
+        onUsernameSaved={(username) => onUserChange({ ...user, username })}
+      />
+      <AgentsPanel open={agentsOpen} onClose={() => setAgentsOpen(false)} />
       <Timeline
         messages={messages}
         mineIds={mineIds}
@@ -404,7 +415,6 @@ export function ChatPage({ userEmail, onLogout }: Props) {
         canSend={canSend}
         sending={sending}
         onSubmit={onSubmit}
-        fileRef={fileRef}
         addFiles={addFiles}
       />
 

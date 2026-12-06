@@ -12,6 +12,7 @@ import {
   type ChatMessage,
 } from './lib'
 import { DownloadIcon, FileZipIcon } from './icons'
+import { extractUrls, LinkPreview, RichText } from './LinkPreview'
 
 export type BubbleGroupFlags = {
   first: boolean
@@ -126,7 +127,8 @@ export function Bubble({
   onEnterEnd,
   onMediaLoad,
 }: Props) {
-  const name = displayAuthor(m.author)
+  const isAgent = m.authorType === 'agent'
+  const name = isAgent ? m.author.trim() || 'Agente' : displayAuthor(m.author)
   const hue = hueFor(name)
   const atts = m.attachments ?? []
   const images = atts.filter((a) => isImage(a.contentType, a.name))
@@ -169,10 +171,18 @@ export function Bubble({
         {!mine && group.showName ? (
           <span className="bubble-name" style={{ color: hue }}>
             {name}
+            {isAgent ? (
+              <span className="bubble-agent-chip">agente</span>
+            ) : null}
           </span>
         ) : null}
 
-        {m.body ? <p className="bubble-body">{m.body}</p> : null}
+        {m.body ? <RichText text={m.body} /> : null}
+        {m.body
+          ? extractUrls(m.body).map((u) => (
+              <LinkPreview key={u} url={u} mine={mine} />
+            ))
+          : null}
 
         {images.length > 0 ? (
           <div

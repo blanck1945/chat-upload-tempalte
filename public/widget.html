@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bridge chat</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #0e0f14;
+      }
+      #bridge-widget-frame {
+        height: 100%;
+        width: 100%;
+        max-width: 420px;
+        margin: 0 auto;
+        padding: 8px;
+        box-sizing: border-box;
+      }
+      #bridge-widget-missing {
+        color: #ccc;
+        font-family: system-ui, sans-serif;
+        padding: 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="bridge-widget-frame"></div>
+    <script>
+      ;(function () {
+        // Prefer fragment (#key=…) — never put the site key in ?query= (logs/Referer).
+        function readKey() {
+          const hash = (location.hash || '').replace(/^#/, '')
+          if (hash) {
+            const hp = new URLSearchParams(
+              hash.indexOf('=') >= 0 ? hash : 'key=' + hash,
+            )
+            const fromHash = hp.get('key')
+            if (fromHash) return fromHash
+          }
+          return ''
+        }
+        const key = readKey()
+        const base = location.origin
+        if (!key) {
+          const p = document.createElement('p')
+          p.id = 'bridge-widget-missing'
+          p.textContent =
+            'Falta la site key en el fragmento: widget.html#key=canal_wk_…'
+          document.body.appendChild(p)
+          return
+        }
+        const s = document.createElement('script')
+        s.src = base + '/bridge-widget.js'
+        s.async = true
+        s.setAttribute('data-site-key', key)
+        s.setAttribute('data-api-base', base)
+        s.setAttribute('data-target', 'bridge-widget-frame')
+        document.body.appendChild(s)
+      })()
+    </script>
+  </body>
+</html>

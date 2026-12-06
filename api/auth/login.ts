@@ -1,7 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import {
   PIN_PATTERN,
-  accountNeedsPin,
   hashSecret,
   isValidEmail,
   normalizeEmail,
@@ -44,52 +43,49 @@ export default async function handler(
     const password = String(body.password || '')
     const pinRaw = body.pin != null ? String(body.pin).trim() : ''
 
-    if (!isValidEmail(email) || !password) {
-      res.status(400).json({ ok: false, error: 'Email y password requeridos' })
+    if (!isValidEmail(email)) {
+      res.status(400).json({ ok: false, error: 'Email requerido' })
       return
     }
 
     const user = await findUserByEmail(email)
-    if (!user || !(await verifySecret(password, user.passwordHash))) {
-      res.status(401).json({ ok: false, error: 'Credenciales inválidas' })
+
+    // Probe: sólo email → indicar si el siguiente paso es PIN o password.
+    if (!password && !pinRaw) {
+      if (user && userHasPin(user)) {
+        res.status(401).json({
+          ok: false,
+          authMode: 'pin',
+          needsPin: true,
+          error: 'Ingresá tu PIN de 6 caracteres',
+        })
+        return
+      }
+      // Email desconocido o sin PIN: mismo modo password (menos filtrado).
+      res.status(401).json({
+        ok: false,
+        authMode: 'password',
+        needsPinSetup: false,
+        error: 'Ingresá tu contraseña',
+      })
       return
     }
 
-    // Sin PIN: pedir seteo (email+pass ya validados).
-    if (!userHasPin(user)) {
+    // Con PIN ya seteado: login sólo con PIN (sin password).
+    if (user && userHasPin(user)) {
       if (!pinRaw) {
         res.status(401).json({
           ok: false,
-          needsPinSetup: true,
-          error:
-            'Definí un PIN de 6 letras o números (lo vas a usar después de 3 días).',
-        })
-        return
-      }
-      if (!PIN_PATTERN.test(pinRaw)) {
-        res.status(400).json({
-          ok: false,
-          needsPinSetup: true,
-          error: 'PIN: exactamente 6 letras o números',
-        })
-        return
-      }
-      const pinHash = await hashSecret(pinRaw.toUpperCase())
-      await setUserPinHash(user.id, pinHash)
-    } else if (accountNeedsPin(user.createdAt)) {
-      // Cuenta ≥3 días y ya tiene PIN: exigir verificación.
-      if (!pinRaw) {
-        res.status(401).json({
-          ok: false,
+          authMode: 'pin',
           needsPin: true,
-          error:
-            'Esta cuenta tiene más de 3 días: ingresá el PIN de 6 caracteres',
+          error: 'Ingresá tu PIN de 6 caracteres',
         })
         return
       }
       if (!PIN_PATTERN.test(pinRaw)) {
         res.status(400).json({
           ok: false,
+          authMode: 'pin',
           needsPin: true,
           error: 'PIN: exactamente 6 letras o números',
         })
@@ -99,18 +95,73 @@ export default async function handler(
       if (!pinOk) {
         res.status(401).json({
           ok: false,
+          authMode: 'pin',
           needsPin: true,
           error: 'PIN incorrecto',
         })
         return
       }
+
+      await touchLastLogin(user.id)
+      const token = await signSession({ id: user.id, email: user.email })
+      setSessionCookie(res, token)
+      res.status(200).json({
+        ok: true,
+        authMode: 'pin',
+        user: { id: user.id, email: user.email, createdAt: user.createdAt },
+        needsPin: false,
+        needsPinSetup: false,
+      })
+      return
     }
 
+    // Sin PIN (o email inexistente): exige password.
+    if (!password) {
+      res.status(400).json({
+        ok: false,
+        authMode: 'password',
+        error: 'Email y password requeridos',
+      })
+      return
+    }
+
+    if (!user || !(await verifySecret(password, user.passwordHash))) {
+      res.status(401).json({
+        ok: false,
+        authMode: 'password',
+        error: 'Credenciales inválidas',
+      })
+      return
+    }
+
+    // Password OK, sin PIN: setup o setear.
+    if (!pinRaw) {
+      res.status(401).json({
+        ok: false,
+        authMode: 'password',
+        needsPinSetup: true,
+        error: 'Definí un PIN de 6 letras o números para entrar de ahora en más.',
+      })
+      return
+    }
+    if (!PIN_PATTERN.test(pinRaw)) {
+      res.status(400).json({
+        ok: false,
+        authMode: 'password',
+        needsPinSetup: true,
+        error: 'PIN: exactamente 6 letras o números',
+      })
+      return
+    }
+
+    const pinHash = await hashSecret(pinRaw.toUpperCase())
+    await setUserPinHash(user.id, pinHash)
     await touchLastLogin(user.id)
     const token = await signSession({ id: user.id, email: user.email })
     setSessionCookie(res, token)
     res.status(200).json({
       ok: true,
+      authMode: 'password',
       user: { id: user.id, email: user.email, createdAt: user.createdAt },
       needsPin: false,
       needsPinSetup: false,

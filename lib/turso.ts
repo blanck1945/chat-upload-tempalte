@@ -16,11 +16,16 @@ export type ChatAttachment = {
   bytes: number
 }
 
+export type AuthorType = 'human' | 'agent' | 'legacy'
+
 export type ChatMessage = {
   id: string
   author: string
+  authorType: AuthorType
+  authorId: string | null
   body: string
   attachments: ChatAttachment[]
+  replyToId: string | null
   createdAt: string
 }
 
@@ -43,6 +48,15 @@ export function getTurso(): Client {
   return client
 }
 
+async function tryAlter(db: Client, sql: string): Promise<void> {
+  try {
+    await db.execute(sql)
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err)
+    if (!/duplicate column|already exists/i.test(msg)) throw err
+  }
+}
+
 export async function ensureChatSchema(db: Client = getTurso()): Promise<void> {
   if (!schemaReady) {
     schemaReady = (async () => {
@@ -58,15 +72,10 @@ export async function ensureChatSchema(db: Client = getTurso()): Promise<void> {
         CREATE INDEX IF NOT EXISTS idx_chat_messages_created_at
         ON chat_messages (created_at DESC)
       `)
-      // Idempotent: SQLite/libsql ignores duplicate column via try/catch pattern
-      try {
-        await db.execute(
-          `ALTER TABLE chat_messages ADD COLUMN attachments TEXT`,
-        )
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err)
-        if (!/duplicate column|already exists/i.test(msg)) throw err
-      }
+      await tryAlter(db, `ALTER TABLE chat_messages ADD COLUMN attachments TEXT`)
+      await tryAlter(db, `ALTER TABLE chat_messages ADD COLUMN author_type TEXT`)
+      await tryAlter(db, `ALTER TABLE chat_messages ADD COLUMN author_id TEXT`)
+      await tryAlter(db, `ALTER TABLE chat_messages ADD COLUMN reply_to_id TEXT`)
     })().catch((err) => {
       schemaReady = null
       throw err
@@ -99,12 +108,25 @@ function parseAttachments(raw: unknown): ChatAttachment[] {
   }
 }
 
+function mapAuthorType(raw: unknown): AuthorType {
+  if (raw === 'human' || raw === 'agent') return raw
+  return 'legacy'
+}
+
+const MESSAGE_SELECT = `
+  id, author, body, attachments, created_at,
+  author_type, author_id, reply_to_id
+`
+
 function mapRows(rows: Array<Record<string, unknown>>): ChatMessage[] {
   return rows.map((row) => ({
     id: String(row.id),
     author: String(row.author),
+    authorType: mapAuthorType(row.author_type),
+    authorId: row.author_id == null ? null : String(row.author_id),
     body: String(row.body ?? ''),
     attachments: parseAttachments(row.attachments),
+    replyToId: row.reply_to_id == null ? null : String(row.reply_to_id),
     createdAt: String(row.created_at),
   }))
 }
@@ -125,7 +147,7 @@ export async function listChatMessages(opts?: {
   const result = before
     ? await db.execute({
         sql: `
-          SELECT id, author, body, attachments, created_at
+          SELECT ${MESSAGE_SELECT}
           FROM chat_messages
           WHERE created_at < ?
           ORDER BY created_at DESC
@@ -135,7 +157,7 @@ export async function listChatMessages(opts?: {
       })
     : await db.execute({
         sql: `
-          SELECT id, author, body, attachments, created_at
+          SELECT ${MESSAGE_SELECT}
           FROM chat_messages
           ORDER BY created_at DESC
           LIMIT ?
@@ -155,53 +177,144 @@ export async function listChatMessages(opts?: {
 export async function listChatMessagesSince(
   after: string,
   limit = 20,
-): Promise<ChatMessage[]> {
+): Promise<ListChatResult> {
   const db = getTurso()
   await ensureChatSchema(db)
   const capped = Math.min(MAX_CHAT_LIMIT, Math.max(1, limit))
   const since = after.trim()
-  if (!since) return []
+  if (!since) return { messages: [], hasMore: false }
+  const fetchCount = capped + 1
   const result = await db.execute({
     sql: `
-      SELECT id, author, body, attachments, created_at
+      SELECT ${MESSAGE_SELECT}
       FROM chat_messages
       WHERE created_at > ?
       ORDER BY created_at DESC
       LIMIT ?
     `,
-    args: [since, capped],
+    args: [since, fetchCount],
+  })
+  const mapped = mapRows(result.rows as Array<Record<string, unknown>>)
+  const hasMore = mapped.length > capped
+  return {
+    messages: mapped.slice(0, capped),
+    hasMore,
+  }
+}
+
+export async function getChatMessageById(
+  id: string,
+): Promise<ChatMessage | null> {
+  const db = getTurso()
+  await ensureChatSchema(db)
+  const result = await db.execute({
+    sql: `SELECT ${MESSAGE_SELECT} FROM chat_messages WHERE id = ? LIMIT 1`,
+    args: [id.trim()],
+  })
+  const row = result.rows[0] as Record<string, unknown> | undefined
+  return row ? mapRows([row])[0]! : null
+}
+
+/** Últimos N mensajes (newest first) para contexto de webhook. */
+export async function listRecentChatMessages(
+  limit: number,
+): Promise<ChatMessage[]> {
+  const db = getTurso()
+  await ensureChatSchema(db)
+  const capped = Math.min(MAX_CHAT_LIMIT, Math.max(1, limit))
+  const result = await db.execute({
+    sql: `
+      SELECT ${MESSAGE_SELECT}
+      FROM chat_messages
+      ORDER BY created_at DESC
+      LIMIT ?
+    `,
+    args: [capped],
   })
   return mapRows(result.rows as Array<Record<string, unknown>>)
+}
+
+export async function countAgentWritesLastMinute(): Promise<number> {
+  const db = getTurso()
+  await ensureChatSchema(db)
+  const since = new Date(Date.now() - 60_000).toISOString()
+  const result = await db.execute({
+    sql: `
+      SELECT COUNT(*) AS c FROM chat_messages
+      WHERE author_type = 'agent' AND created_at >= ?
+    `,
+    args: [since],
+  })
+  const row = result.rows[0] as Record<string, unknown> | undefined
+  return Number(row?.c ?? 0)
 }
 
 export async function insertChatMessage(input: {
   author: string
   body: string
   attachments?: ChatAttachment[]
+  authorType?: 'human' | 'agent'
+  authorId?: string | null
+  replyToId?: string | null
+  id?: string
 }): Promise<ChatMessage> {
   const db = getTurso()
   await ensureChatSchema(db)
-  const id = crypto.randomUUID()
+  const id = input.id?.trim() || crypto.randomUUID()
   const createdAt = new Date().toISOString()
   const attachments = (input.attachments ?? []).slice(0, MAX_ATTACHMENTS)
-  await db.execute({
-    sql: `
-      INSERT INTO chat_messages (id, author, body, attachments, created_at)
-      VALUES (?, ?, ?, ?, ?)
-    `,
-    args: [
-      id,
-      input.author,
-      input.body,
-      attachments.length ? JSON.stringify(attachments) : null,
-      createdAt,
-    ],
-  })
+  const authorType = input.authorType ?? null
+  const authorId = input.authorId ?? null
+  const replyToId = input.replyToId ?? null
+
+  if (input.id) {
+    await db.execute({
+      sql: `
+        INSERT OR IGNORE INTO chat_messages
+          (id, author, body, attachments, created_at, author_type, author_id, reply_to_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `,
+      args: [
+        id,
+        input.author,
+        input.body,
+        attachments.length ? JSON.stringify(attachments) : null,
+        createdAt,
+        authorType,
+        authorId,
+        replyToId,
+      ],
+    })
+    const existing = await getChatMessageById(id)
+    if (existing) return existing
+  } else {
+    await db.execute({
+      sql: `
+        INSERT INTO chat_messages
+          (id, author, body, attachments, created_at, author_type, author_id, reply_to_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `,
+      args: [
+        id,
+        input.author,
+        input.body,
+        attachments.length ? JSON.stringify(attachments) : null,
+        createdAt,
+        authorType,
+        authorId,
+        replyToId,
+      ],
+    })
+  }
+
   return {
     id,
     author: input.author,
+    authorType: authorType ?? 'legacy',
+    authorId,
     body: input.body,
     attachments,
+    replyToId,
     createdAt,
   }
 }

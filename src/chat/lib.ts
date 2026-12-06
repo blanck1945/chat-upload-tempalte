@@ -5,9 +5,14 @@ export type ChatAttachment = {
   bytes: number
 }
 
+export type AuthorType = 'human' | 'agent' | 'legacy'
+
 export type ChatMessage = {
   id: string
   author: string
+  authorType?: AuthorType
+  authorId?: string | null
+  replyToId?: string | null
   body: string
   attachments?: ChatAttachment[]
   createdAt: string

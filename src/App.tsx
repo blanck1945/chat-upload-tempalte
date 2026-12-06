@@ -2,7 +2,11 @@ import { useCallback, useEffect, useState } from 'react'
 import { ChatPage } from './ChatPage'
 import { LoginPage } from './LoginPage'
 
-type AuthUser = { id: string; email: string }
+export type AuthUser = {
+  id: string
+  email: string
+  username: string | null
+}
 
 export function App() {
   const [user, setUser] = useState<AuthUser | null>(null)
@@ -61,13 +65,19 @@ export function App() {
     return (
       <LoginPage
         notice={sessionHint || undefined}
-        onAuthed={(u) => {
+        onAuthed={() => {
           setSessionHint('')
-          setUser(u)
+          void refreshMe()
         }}
       />
     )
   }
 
-  return <ChatPage userEmail={user.email} onLogout={() => void logout()} />
+  return (
+    <ChatPage
+      user={user}
+      onLogout={() => void logout()}
+      onUserChange={setUser}
+    />
+  )
 }

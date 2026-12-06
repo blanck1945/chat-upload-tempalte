@@ -1,19 +1,20 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
+import { dispatchHostedAgents } from '../lib/agent-hosted.js'
+import { dispatchAgentWebhooks } from '../lib/agent-webhook.js'
+
+export const config = { maxDuration: 30 }
 import { requireUser } from '../lib/auth.js'
+import { findUserByEmail } from '../lib/users.js'
+import { normalizeAttachments } from '../lib/attachments.js'
 import { applyCors } from '../lib/cors.js'
 import {
   DEFAULT_CHAT_LIMIT,
   insertChatMessage,
   listChatMessages,
-  MAX_ATTACHMENTS,
   MAX_AUTHOR_LEN,
   MAX_BODY_LEN,
   type ChatAttachment,
 } from '../lib/turso.js'
-
-const DEFAULT_BUCKET = 'boogiepop-email-builder-653876198281'
-const DEFAULT_REGION = 'us-east-1'
-const DEFAULT_PREFIX = 'chat-attachments'
 
 type PostBody = {
   author?: string
@@ -23,45 +24,19 @@ type PostBody = {
   attachments?: ChatAttachment[]
 }
 
-function allowedAttachmentUrl(url: string): boolean {
+async function scheduleAgentDispatch(
+  message: Awaited<ReturnType<typeof insertChatMessage>>,
+): Promise<void> {
+  const work = Promise.allSettled([
+    dispatchAgentWebhooks(message),
+    dispatchHostedAgents(message),
+  ])
   try {
-    const u = new URL(url)
-    if (u.protocol !== 'https:') return false
-    const bucket = process.env.EMAIL_S3_BUCKET?.trim() || DEFAULT_BUCKET
-    const region = process.env.EMAIL_S3_REGION?.trim() || DEFAULT_REGION
-    const prefix = (
-      process.env.EMAIL_S3_PREFIX?.trim() || DEFAULT_PREFIX
-    ).replace(/^\/+|\/+$/g, '')
-    const expectedHost = `${bucket}.s3.${region}.amazonaws.com`
-    if (u.hostname !== expectedHost) return false
-    const path = decodeURIComponent(u.pathname.replace(/^\//, ''))
-    return path.startsWith(`${prefix}/`)
+    const { waitUntil } = await import('@vercel/functions')
+    waitUntil(work)
   } catch {
-    return false
+    void work
   }
-}
-
-function normalizeAttachments(raw: unknown): ChatAttachment[] {
-  if (!Array.isArray(raw)) return []
-  return raw
-    .filter(
-      (a) =>
-        a &&
-        typeof a === 'object' &&
-        typeof (a as ChatAttachment).url === 'string' &&
-        typeof (a as ChatAttachment).name === 'string',
-    )
-    .slice(0, MAX_ATTACHMENTS)
-    .map((a) => {
-      const item = a as ChatAttachment
-      return {
-        url: String(item.url).trim(),
-        name: String(item.name).trim().slice(0, 200),
-        contentType: String(item.contentType || 'application/octet-stream'),
-        bytes: Number(item.bytes) || 0,
-      }
-    })
-    .filter((a) => allowedAttachmentUrl(a.url) && a.name)
 }
 
 export default async function handler(
@@ -75,8 +50,8 @@ export default async function handler(
     return
   }
 
-  const user = await requireUser(req, res)
-  if (!user) return
+  const session = await requireUser(req, res)
+  if (!session) return
 
   try {
     if (req.method === 'GET') {
@@ -91,8 +66,10 @@ export default async function handler(
 
     if (req.method === 'POST') {
       const payload = (req.body ?? {}) as PostBody
-      // Autor = email de la sesión (no se confía en el body).
-      const author = user.email.slice(0, MAX_AUTHOR_LEN)
+      const chatUser = await findUserByEmail(session.email)
+      const displayAuthor =
+        chatUser?.username != null ? `@${chatUser.username}` : session.email
+      const author = displayAuthor.slice(0, MAX_AUTHOR_LEN)
       const body = (payload.body ?? payload.mensaje ?? '').trim()
       const attachments = normalizeAttachments(payload.attachments)
 
@@ -111,7 +88,16 @@ export default async function handler(
         return
       }
 
-      const message = await insertChatMessage({ author, body, attachments })
+      const message = await insertChatMessage({
+        author,
+        body,
+        attachments,
+        authorType: 'human',
+        authorId: session.id,
+      })
+
+      void scheduleAgentDispatch(message)
+
       res.status(201).json({ ok: true, message })
       return
     }

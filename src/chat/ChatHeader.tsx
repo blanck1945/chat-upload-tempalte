@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { MAX_ATTACHMENTS } from './lib'
+import { MAX_ATTACHMENTS, MAX_FILE_MB } from './lib'
 import { LogoutIcon } from './icons'
 
 type Props = {
@@ -78,7 +78,8 @@ export function ChatHeader({
         <h1 className="brand-title">Canal</h1>
         <span className="brand-version">v{__APP_VERSION__}</span>
         <p className="chat-header-sub">
-          png · jpg · mp4 · zip — hasta {MAX_ATTACHMENTS} archivos de 10 MB
+          png · jpg · mp4 · zip — hasta {MAX_ATTACHMENTS} archivos de{' '}
+          {MAX_FILE_MB} MB
         </p>
         <p className="live-status">
           <span className={live ? 'signal-dot on' : 'signal-dot'} />

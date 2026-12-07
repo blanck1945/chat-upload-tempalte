@@ -8,7 +8,8 @@ import { applyCors } from '../lib/cors.js'
  * Emite URL firmada PUT a S3. El binario no pasa por la function de Vercel
  * (límite ~4.5 MB); el cliente sube directo hasta MAX_BYTES.
  */
-const MAX_BYTES = 10 * 1024 * 1024
+const MAX_BYTES = 50 * 1024 * 1024
+const MAX_MB = MAX_BYTES / (1024 * 1024)
 const PRESIGN_TTL_SEC = 60
 
 const DEFAULT_BUCKET = 'boogiepop-email-builder-653876198281'
@@ -107,7 +108,7 @@ export default async function handler(
   if (!Number.isFinite(bytes) || bytes <= 0 || bytes > MAX_BYTES) {
     res.status(400).json({
       ok: false,
-      error: 'Archivo vacío o demasiado grande (máx 10 MB).',
+      error: `Archivo vacío o demasiado grande (máx ${MAX_MB} MB).`,
     })
     return
   }

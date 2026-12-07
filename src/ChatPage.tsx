@@ -16,6 +16,7 @@ import {
   loadMine,
   MAX_ATTACHMENTS,
   MAX_FILE_BYTES,
+  MAX_FILE_MB,
   PAGE_SIZE,
   saveMine,
   uploadViaPresign,
@@ -252,7 +253,7 @@ export function ChatPage({
         continue
       }
       if (file.size > MAX_FILE_BYTES) {
-        setToast(`${file.name} supera 10 MB`)
+        setToast(`${file.name} supera ${MAX_FILE_MB} MB`)
         continue
       }
       next.push({

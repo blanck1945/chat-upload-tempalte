@@ -153,16 +153,53 @@ export async function downloadAttachment(a: ChatAttachment): Promise<void> {
   }
 }
 
+function guessContentType(file: File): string {
+  if (file.type) return file.type
+  if (/\.png$/i.test(file.name)) return 'image/png'
+  if (/\.jpe?g$/i.test(file.name)) return 'image/jpeg'
+  if (/\.mp4$/i.test(file.name)) return 'video/mp4'
+  return 'application/zip'
+}
+
+/** PUT a S3 con XHR — en móvil da mejor status que fetch (CORS/red). */
+function putFileToS3(
+  uploadUrl: string,
+  file: File,
+  contentType: string,
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('PUT', uploadUrl)
+    xhr.setRequestHeader('Content-Type', contentType)
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve()
+        return
+      }
+      reject(
+        new Error(
+          `S3 rechazó ${file.name} (HTTP ${xhr.status}). Si sigue, avisá el código.`,
+        ),
+      )
+    }
+    xhr.onerror = () => {
+      reject(
+        new Error(
+          `No se pudo llegar a S3 con ${file.name} (CORS/red). No es la sesión del chat.`,
+        ),
+      )
+    }
+    xhr.ontimeout = () => {
+      reject(new Error(`Timeout subiendo ${file.name}. Probá Wi‑Fi.`))
+    }
+    // 25 min — alineado al presign de 30 min
+    xhr.timeout = 25 * 60 * 1000
+    xhr.send(file)
+  })
+}
+
 export async function uploadViaPresign(file: File): Promise<ChatAttachment> {
-  const contentType =
-    file.type ||
-    (/\.png$/i.test(file.name)
-      ? 'image/png'
-      : /\.jpe?g$/i.test(file.name)
-        ? 'image/jpeg'
-        : /\.mp4$/i.test(file.name)
-          ? 'video/mp4'
-          : 'application/zip')
+  const contentType = guessContentType(file)
   const res = await fetch('/api/upload', {
     method: 'POST',
     credentials: 'include',
@@ -185,27 +222,13 @@ export async function uploadViaPresign(file: File): Promise<ChatAttachment> {
   if (!res.ok || !data.ok || !data.uploadUrl || !data.url) {
     throw new Error(data.error || `No se pudo preparar ${file.name}`)
   }
-  let put: Response
-  try {
-    put = await fetch(data.uploadUrl, {
-      method: 'PUT',
-      headers: { 'Content-Type': contentType },
-      body: file,
-    })
-  } catch {
-    throw new Error(
-      `No se pudo subir ${file.name} (red/CORS o URL firmada vencida). Probá de nuevo con Wi‑Fi.`,
-    )
-  }
-  if (!put.ok) {
-    throw new Error(
-      `S3 rechazó ${file.name} (${put.status}). Revisá CORS del bucket.`,
-    )
-  }
+  // Obligatorio: el mismo Content-Type que firmó el servidor
+  const putType = data.contentType || contentType
+  await putFileToS3(data.uploadUrl, file, putType)
   return {
     url: data.url,
     name: data.name || file.name,
-    contentType: data.contentType || contentType,
+    contentType: putType,
     bytes: data.bytes || file.size,
   }
 }

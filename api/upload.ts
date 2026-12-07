@@ -54,7 +54,8 @@ function resolveType(
   contentType: string,
   filename: string,
 ): { mime: string; ext: string } | null {
-  const mime = contentType.trim().toLowerCase()
+  let mime = contentType.trim().toLowerCase()
+  if (mime === 'image/jpg') mime = 'image/jpeg'
   if (ALLOWED[mime]) return { mime, ext: ALLOWED[mime] }
   const lower = filename.toLowerCase()
   if (lower.endsWith('.png')) return { mime: 'image/png', ext: '.png' }
@@ -133,13 +134,12 @@ export default async function handler(
         secretAccessKey: secretKey,
       },
     })
-    // No firmar ContentLength: el browser lo setea solo; incluirlo rompe PUTs
-    // y a veces el preflight CORS termina en TypeError "Failed to fetch".
+    // Solo Content-Type en la firma (el cliente DEBE reusar contentType de esta respuesta).
+    // Sin ContentLength ni CacheControl en el comando — menos mismatch en móvil.
     const command = new PutObjectCommand({
       Bucket: bucket,
       Key: key,
       ContentType: resolved.mime,
-      CacheControl: 'public, max-age=31536000',
     })
     const uploadUrl = await getSignedUrl(client, command, {
       expiresIn: PRESIGN_TTL_SEC,
@@ -154,6 +154,7 @@ export default async function handler(
       bytes,
       contentType: resolved.mime,
       name: fileName,
+      expiresInSec: PRESIGN_TTL_SEC,
     })
   } catch (err) {
     res.status(500).json({

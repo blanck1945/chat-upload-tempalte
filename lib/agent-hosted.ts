@@ -282,7 +282,13 @@ export async function dispatchHostedAgents(
 
   const agents = await listHostedCandidates()
   for (const agent of agents) {
-    if (!agentReplyPolicyMatches(agent, human.body)) continue
+    // Timeline principal Bridge = chat humano. `always` es para widget/embed;
+    // acá solo dispara con @nombre (o keywords), nunca a todo mensaje.
+    const policyForMainChat =
+      agent.replyPolicy === 'always'
+        ? ({ ...agent, replyPolicy: 'mention' as const })
+        : agent
+    if (!agentReplyPolicyMatches(policyForMainChat, human.body)) continue
     await runHostedOnce(agent, human, recent)
   }
 }

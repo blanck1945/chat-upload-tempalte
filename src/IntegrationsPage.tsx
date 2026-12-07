@@ -31,7 +31,9 @@ function purposeLabel(a: AgentRow): string {
 function statusLabel(a: AgentRow): string {
   if (!a.enabled) return 'Pausado'
   if (a.mode === 'hosted' && a.replyPolicy === 'off') return 'Activo · solo manual'
-  if (a.mode === 'hosted') return 'Publicado · responde preguntas'
+  if (a.mode === 'hosted' && a.replyPolicy === 'mention')
+    return 'Publicado · responde si lo mencionás (@)'
+  if (a.mode === 'hosted') return 'Publicado · widget siempre / chat con @'
   return 'Activo · webhook'
 }
 
@@ -130,7 +132,8 @@ export function IntegrationsPage({ user, onLogout, onGoChat }: Props) {
           name,
           description: newPurpose.trim() || `Vender / atender: ${name}`,
           mode: 'hosted',
-          replyPolicy: 'always',
+          // Chat principal solo con @; el widget puede usar always vía panel Avanzado.
+          replyPolicy: 'mention',
           enabled: true,
           knowledge: newContext.trim(),
           systemPrompt:

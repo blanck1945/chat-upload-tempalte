@@ -106,7 +106,12 @@ export async function dispatchAgentWebhooks(
 
   const agents = await listWebhookCandidates()
   for (const agent of agents) {
-    if (!agentReplyPolicyMatches(agent, humanMessage.body)) continue
+    // Mismo criterio que hosted: en el chat principal, `always` ≡ mention.
+    const policyForMainChat =
+      agent.replyPolicy === 'always'
+        ? ({ ...agent, replyPolicy: 'mention' as const })
+        : agent
+    if (!agentReplyPolicyMatches(policyForMainChat, humanMessage.body)) continue
     await deliverToAgent(agent, humanMessage, context)
   }
 }

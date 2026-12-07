@@ -8,9 +8,10 @@ import { applyCors } from '../lib/cors.js'
  * Emite URL firmada PUT a S3. El binario no pasa por la function de Vercel
  * (límite ~4.5 MB); el cliente sube directo hasta MAX_BYTES.
  */
-const MAX_BYTES = 50 * 1024 * 1024
+const MAX_BYTES = 100 * 1024 * 1024
 const MAX_MB = MAX_BYTES / (1024 * 1024)
-const PRESIGN_TTL_SEC = 60
+/** Archivos grandes en móvil 3G/4G: 60s expiraba a mitad del PUT → "Failed to fetch". */
+const PRESIGN_TTL_SEC = 30 * 60
 
 const DEFAULT_BUCKET = 'boogiepop-email-builder-653876198281'
 const DEFAULT_REGION = 'us-east-1'
@@ -132,16 +133,17 @@ export default async function handler(
         secretAccessKey: secretKey,
       },
     })
+    // No firmar ContentLength: el browser lo setea solo; incluirlo rompe PUTs
+    // y a veces el preflight CORS termina en TypeError "Failed to fetch".
     const command = new PutObjectCommand({
       Bucket: bucket,
       Key: key,
       ContentType: resolved.mime,
-      ContentLength: bytes,
       CacheControl: 'public, max-age=31536000',
     })
     const uploadUrl = await getSignedUrl(client, command, {
       expiresIn: PRESIGN_TTL_SEC,
-      signableHeaders: new Set(['content-type', 'content-length']),
+      signableHeaders: new Set(['content-type']),
     })
     res.status(200).json({
       ok: true,

@@ -27,7 +27,7 @@ export type PendingFile = {
 export const MAX_AUTHOR_LEN = 80
 export const MAX_BODY_LEN = 20_000
 export const MAX_ATTACHMENTS = 5
-export const MAX_FILE_BYTES = 50 * 1024 * 1024
+export const MAX_FILE_BYTES = 100 * 1024 * 1024
 export const MAX_FILE_MB = MAX_FILE_BYTES / (1024 * 1024)
 export const PAGE_SIZE = 10
 export const ALLOWED_EXT = /\.(png|jpe?g|mp4|zip)$/i
@@ -185,11 +185,18 @@ export async function uploadViaPresign(file: File): Promise<ChatAttachment> {
   if (!res.ok || !data.ok || !data.uploadUrl || !data.url) {
     throw new Error(data.error || `No se pudo preparar ${file.name}`)
   }
-  const put = await fetch(data.uploadUrl, {
-    method: 'PUT',
-    headers: { 'Content-Type': contentType },
-    body: file,
-  })
+  let put: Response
+  try {
+    put = await fetch(data.uploadUrl, {
+      method: 'PUT',
+      headers: { 'Content-Type': contentType },
+      body: file,
+    })
+  } catch {
+    throw new Error(
+      `No se pudo subir ${file.name} (red/CORS o URL firmada vencida). Probá de nuevo con Wi‑Fi.`,
+    )
+  }
   if (!put.ok) {
     throw new Error(
       `S3 rechazó ${file.name} (${put.status}). Revisá CORS del bucket.`,

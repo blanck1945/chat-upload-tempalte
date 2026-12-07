@@ -1,6 +1,6 @@
 # Bridge (chat-upload-tempalte)
 
-**Bridge** es este app en Vercel: chat con adjuntos (**png / jpg / mp4 / zip**, máx **50 MB** por archivo vía presign S3) e **integraciones agents-first** (webhooks externos o agente **hosted** con z.ai y base de conocimiento).
+**Bridge** es este app en Vercel: chat con adjuntos (**png / jpg / mp4 / zip**, máx **100 MB** por archivo vía presign S3) e **integraciones agents-first** (webhooks externos o agente **hosted** con z.ai y base de conocimiento).
 
 Repo: https://github.com/blanck1945/chat-upload-tempalte
 
@@ -86,7 +86,8 @@ Si usás la **misma** Turso que `email-templates-kappa`, ves el historial viejo
 y los mensajes nuevos con adjuntos. El proyecto viejo ignora `attachments`.
 
 > Nota: el binario no pasa por la function de Vercel (~4.5 MB); el cliente
-> sube con URL firmada a S3 (tope actual **50 MB**).
+> sube con URL firmada a S3 (tope app **100 MB**; el bucket aguanta más).
+> Presign TTL 30 min — archivos grandes en móvil no deben caer por firma vencida.
 
 ## API de agentes (integraciones)
 

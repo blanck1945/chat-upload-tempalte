@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ChatPage } from './ChatPage'
+import { IntegrationsPage } from './IntegrationsPage'
 import { LoginPage } from './LoginPage'
 
 export type AuthUser = {
@@ -8,10 +9,40 @@ export type AuthUser = {
   username: string | null
 }
 
+type Route = 'chat' | 'integraciones'
+
+function routeFromPath(pathname: string): Route {
+  if (pathname.startsWith('/integraciones')) return 'integraciones'
+  return 'chat'
+}
+
+function pathForRoute(route: Route): string {
+  return route === 'integraciones' ? '/integraciones' : '/'
+}
+
 export function App() {
   const [user, setUser] = useState<AuthUser | null>(null)
   const [booting, setBooting] = useState(true)
   const [sessionHint, setSessionHint] = useState('')
+  const [route, setRoute] = useState<Route>(() =>
+    typeof window !== 'undefined'
+      ? routeFromPath(window.location.pathname)
+      : 'chat',
+  )
+
+  const navigate = useCallback((next: Route) => {
+    const path = pathForRoute(next)
+    if (window.location.pathname !== path) {
+      window.history.pushState({ route: next }, '', path)
+    }
+    setRoute(next)
+  }, [])
+
+  useEffect(() => {
+    const onPop = () => setRoute(routeFromPath(window.location.pathname))
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
 
   const refreshMe = useCallback(async () => {
     const res = await fetch('/api/auth/me', { credentials: 'include' })
@@ -73,11 +104,22 @@ export function App() {
     )
   }
 
+  if (route === 'integraciones') {
+    return (
+      <IntegrationsPage
+        user={user}
+        onLogout={() => void logout()}
+        onGoChat={() => navigate('chat')}
+      />
+    )
+  }
+
   return (
     <ChatPage
       user={user}
       onLogout={() => void logout()}
       onUserChange={setUser}
+      onOpenIntegrations={() => navigate('integraciones')}
     />
   )
 }

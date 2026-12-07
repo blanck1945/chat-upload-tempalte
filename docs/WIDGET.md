@@ -57,6 +57,45 @@ Por defecto monta un panel fijo abajo a la derecha.
 ></script>
 ```
 
+### Botón flotante (launcher)
+
+Por defecto, sin `data-target`, el script monta un **FAB** abajo a la derecha: el panel arranca oculto y se abre al click (cerrar con ×, segundo click o Escape). Con `data-target` a un contenedor con tamaño propio, el panel queda **siempre abierto** (embed). Opt-in explícito en un target propio:
+
+```html
+<div id="mi-chat-bridge"></div>
+<script
+  src="https://chat-upload-tempalte.vercel.app/bridge-widget.js"
+  data-site-key="canal_wk_…"
+  data-target="mi-chat-bridge"
+  data-launcher="1"
+  async
+></script>
+```
+
+### Tema claro + CTA opcional
+
+El widget usa CSS custom properties (`--bw-bg`, `--bw-panel`, `--bw-ink`, `--bw-line`, `--bw-accent`, `--bw-visitor`, `--bw-agent`, `--bw-input-bg`). Por defecto es oscuro.
+
+```html
+<script
+  src="https://chat-upload-tempalte.vercel.app/bridge-widget.js"
+  data-site-key="canal_wk_…"
+  data-theme="light"
+  data-hide-cta="1"
+  data-launcher="1"
+  async
+></script>
+```
+
+| Atributo / API | Efecto |
+|----------------|--------|
+| `data-theme="light"` | Tokens claros en el root del widget |
+| `data-hide-cta="1"` | Nunca muestra el link CTA |
+| `data-launcher="1"` | FAB; panel oculto hasta click (también default sin `data-target`) |
+| `ctaUrl` vacío en el sitio / `widget/me` | No se muestra CTA (tampoco hay fallback al origin de la API) |
+
+Al crear un sitio: omití `ctaUrl` → URL Bridge por defecto; `ctaUrl: ""` o `null` → sin CTA.
+
 ---
 
 ## 2. Iframe (opcional)
@@ -83,7 +122,7 @@ La site key va en el **fragmento** (`#`), no en `?query=` (evita logs y Referer)
 | Site widget con orígenes de tu página | |
 | Snippet con `data-site-key` real | |
 | Probar mensaje → respuesta del agente | |
-| CTA “Abrir en Bridge” visible | |
+| CTA visible **o** oculto (`data-hide-cta` / `ctaUrl` vacío) según el sitio | |
 
 ---
 

@@ -99,11 +99,16 @@ export default async function handler(
       if (widgetSub === 'me' && req.method === 'GET') {
         const auth = await requireWidgetSite(req, res, 'widget_read')
         if (!auth) return
+        // Preserve empty ctaUrl (no CTA); do not force DEFAULT when site has "".
+        const ctaUrl =
+          auth.site.ctaUrl === ''
+            ? ''
+            : sanitizeCtaUrl(auth.site.ctaUrl)
         res.status(200).json({
           ok: true,
           siteName: auth.site.name,
           agentName: auth.agent.name,
-          ctaUrl: sanitizeCtaUrl(auth.site.ctaUrl),
+          ctaUrl,
           ctaLabel: auth.site.ctaLabel,
         })
         return

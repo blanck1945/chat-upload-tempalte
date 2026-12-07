@@ -12,7 +12,7 @@ import {
   type HostedContextMessage,
 } from './agent-hosted.js'
 import { insertChatMessage, MAX_BODY_LEN } from './turso.js'
-import { zaiChat } from './zai.js'
+import { zaiChat, zaiConfig } from './zai.js'
 import {
   insertWidgetMessage,
   listWidgetMessages,
@@ -27,13 +27,11 @@ import {
 const DEFAULT_PUBLIC_DEFERRAL =
   'Gracias por su consulta. Voy a verificar la información con el equipo y le responderé a la brevedad.'
 
-async function syntheticGapReason(
+function syntheticGapReason(
   zaiResult: Awaited<ReturnType<typeof zaiChat>>,
-): Promise<string> {
-  // Never paste upstream error bodies into chat (public timeline / visitors).
-  if (zaiResult.simulated && zaiResult.error === 'missing_key') {
-    return 'Z.ai no configurado en el servidor (falta ZAI_API_KEY).'
-  }
+): string {
+  // Never paste upstream error bodies; never claim "Z.ai missing" here
+  // (missing key is handled by early return).
   if (zaiResult.error) {
     return 'El proveedor de IA no respondió. Reintentá más tarde o revisá la configuración del servidor.'
   }
@@ -116,6 +114,9 @@ export async function dispatchWidgetHostedReply(
   const { agent, site } = auth
   if (!agentReplyPolicyMatches(agent, visitorMsg.body)) return
 
+  // Sin ZAI_API_KEY: no responder ni avisar en el widget / timeline.
+  if (!zaiConfig().configured) return
+
   const perAgent = await checkRateLimit(agent.id, 'hosted')
   if (!perAgent.ok) return
   const global = await checkRateLimit('__global__', 'hosted')
@@ -147,10 +148,12 @@ export async function dispatchWidgetHostedReply(
 
   let parsed
   if (!zaiResult.ok || !zaiResult.text) {
+    // Solo silencio si falta la key (también cubierto por early return arriba).
+    if (zaiResult.simulated && zaiResult.error === 'missing_key') return
     parsed = {
-      status: 'gap',
+      status: 'gap' as const,
       topic: 'hosted_error',
-      question: await syntheticGapReason(zaiResult),
+      question: syntheticGapReason(zaiResult),
     }
   } else {
     parsed = parseHostedJson(zaiResult.text)

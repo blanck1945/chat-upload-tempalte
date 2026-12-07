@@ -330,8 +330,8 @@ export function AgentsPanel({ open, onClose }: Props) {
               <>
                 {!hostedReady ? (
                   <p className="agents-hosted-banner" role="status">
-                    Falta <code>ZAI_API_KEY</code> en el server. El agente avisará
-                    al dueño si alguien pregunta.
+                    Falta <code>ZAI_API_KEY</code> en el server. El agente no
+                    responderá en el chat hasta que esté configurada.
                   </p>
                 ) : null}
                 <p className="agents-muted">Modelo: glm-4.6 (z.ai trial)</p>

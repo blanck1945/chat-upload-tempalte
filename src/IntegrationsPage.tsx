@@ -1,0 +1,330 @@
+import { useCallback, useEffect, useState } from 'react'
+import type { AuthUser } from './App'
+
+type AgentMode = 'external' | 'hosted'
+type ReplyPolicy = 'off' | 'always' | 'keywords' | 'mention'
+
+type AgentRow = {
+  id: string
+  name: string
+  description: string
+  enabled: boolean
+  replyPolicy: ReplyPolicy
+  mode: AgentMode
+  knowledge: string
+  systemPrompt: string
+}
+
+type Props = {
+  user: AuthUser
+  onLogout: () => void
+  onGoChat: () => void
+}
+
+function purposeLabel(a: AgentRow): string {
+  const d = a.description.trim()
+  if (d) return d
+  if (a.mode === 'hosted') return 'Agente hosted (sin propósito aún)'
+  return 'Integración externa (webhook)'
+}
+
+function statusLabel(a: AgentRow): string {
+  if (!a.enabled) return 'Pausado'
+  if (a.mode === 'hosted' && a.replyPolicy === 'off') return 'Activo · solo manual'
+  if (a.mode === 'hosted') return 'Publicado · responde preguntas'
+  return 'Activo · webhook'
+}
+
+export function IntegrationsPage({ user, onLogout, onGoChat }: Props) {
+  const [agents, setAgents] = useState<AgentRow[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+
+  const [newName, setNewName] = useState('')
+  const [newPurpose, setNewPurpose] = useState('')
+  const [newContext, setNewContext] = useState('')
+  const [creating, setCreating] = useState(false)
+
+  const [ctxDraft, setCtxDraft] = useState('')
+  const [purposeDraft, setPurposeDraft] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    setError('')
+    try {
+      const res = await fetch('/api/agents', { credentials: 'include' })
+      const data = (await res.json()) as {
+        ok?: boolean
+        agents?: AgentRow[]
+        error?: string
+      }
+      if (!res.ok || !data.ok || !data.agents) {
+        throw new Error(data.error || 'No se pudieron cargar integraciones')
+      }
+      setAgents(data.agents)
+      setSelectedId((prev) => {
+        if (prev && data.agents!.some((a) => a.id === prev)) return prev
+        return data.agents![0]?.id ?? null
+      })
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  const selected = agents.find((a) => a.id === selectedId) ?? null
+
+  useEffect(() => {
+    if (!selected) {
+      setCtxDraft('')
+      setPurposeDraft('')
+      return
+    }
+    setCtxDraft(selected.knowledge ?? '')
+    setPurposeDraft(selected.description ?? '')
+  }, [selected?.id, selected?.knowledge, selected?.description])
+
+  async function patch(
+    id: string,
+    body: Record<string, unknown>,
+  ): Promise<AgentRow | null> {
+    const res = await fetch(`/api/agents?id=${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+    const data = (await res.json()) as {
+      ok?: boolean
+      agent?: AgentRow
+      error?: string
+    }
+    if (!res.ok || !data.ok || !data.agent) {
+      throw new Error(data.error || 'No se pudo guardar')
+    }
+    return data.agent
+  }
+
+  async function createListingAgent() {
+    const name = newName.trim().toLowerCase()
+    if (!name) {
+      setError('Poné un nombre al agente.')
+      return
+    }
+    setCreating(true)
+    setError('')
+    try {
+      // Un solo POST (hosted + knowledge + always) — evita agente huérfano si falla un PATCH.
+      const res = await fetch('/api/agents', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name,
+          description: newPurpose.trim() || `Vender / atender: ${name}`,
+          mode: 'hosted',
+          replyPolicy: 'always',
+          enabled: true,
+          knowledge: newContext.trim(),
+          systemPrompt:
+            'Tono formal y educado. Respondé solo con la base de conocimiento. No inventes datos.',
+        }),
+      })
+      const data = (await res.json()) as {
+        ok?: boolean
+        agent?: AgentRow
+        error?: string
+      }
+      if (!res.ok || !data.ok || !data.agent) {
+        throw new Error(data.error || 'No se pudo crear')
+      }
+      setNewName('')
+      setNewPurpose('')
+      setNewContext('')
+      await load()
+      setSelectedId(data.agent.id)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setCreating(false)
+    }
+  }
+
+  async function saveSelected() {
+    if (!selected) return
+    setSaving(true)
+    setError('')
+    try {
+      await patch(selected.id, {
+        description: purposeDraft.trim(),
+        knowledge: ctxDraft,
+      })
+      await load()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function toggleEnabled(a: AgentRow) {
+    setError('')
+    try {
+      await patch(a.id, { enabled: !a.enabled })
+      await load()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    }
+  }
+
+  return (
+    <div className="integ-page">
+      <header className="integ-top">
+        <div>
+          <p className="integ-eyebrow">Bridge</p>
+          <h1 className="integ-title">Integraciones</h1>
+          <p className="integ-sub">
+            Agentes que tenés desplegados y para qué sirven. El chat interno
+            puede seguir sin agente, o activar uno de estos.
+          </p>
+        </div>
+        <div className="integ-top-actions">
+          <span className="integ-user">
+            {user.username ? `@${user.username}` : user.email}
+          </span>
+          <button type="button" className="btn-ghost" onClick={onGoChat}>
+            Ir al chat
+          </button>
+          <button type="button" className="btn-ghost" onClick={onLogout}>
+            Salir
+          </button>
+        </div>
+      </header>
+
+      {error ? <p className="integ-error">{error}</p> : null}
+
+      <div className="integ-layout">
+        <section className="integ-create">
+          <h2>Publicar agente</h2>
+          <p className="integ-hint">
+            Ej.: vender una heladera. Nombre + para qué + contexto de la
+            publicación. Bridge lo hostea y empieza a contestar.
+          </p>
+          <label className="integ-field">
+            Nombre del agente
+            <input
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              placeholder="heladera-samsung"
+              autoComplete="off"
+              spellCheck={false}
+            />
+          </label>
+          <label className="integ-field">
+            ¿Para qué es?
+            <input
+              value={newPurpose}
+              onChange={(e) => setNewPurpose(e.target.value)}
+              placeholder="Vender heladera Samsung RF28 publicada en…"
+            />
+          </label>
+          <label className="integ-field">
+            Contexto (publicación / specs)
+            <textarea
+              value={newContext}
+              onChange={(e) => setNewContext(e.target.value)}
+              rows={6}
+              placeholder="Pegá acá el texto de la publicación, medidas, precio, estado, entrega…"
+            />
+          </label>
+          <button
+            type="button"
+            className="integ-primary"
+            disabled={creating}
+            onClick={() => void createListingAgent()}
+          >
+            {creating ? 'Publicando…' : 'Publicar agente'}
+          </button>
+        </section>
+
+        <section className="integ-list-wrap">
+          <h2>Desplegados</h2>
+          {loading ? <p className="integ-muted">Cargando…</p> : null}
+          {!loading && agents.length === 0 ? (
+            <p className="integ-muted">Todavía no hay integraciones.</p>
+          ) : null}
+          <ul className="integ-list">
+            {agents.map((a) => (
+              <li key={a.id}>
+                <button
+                  type="button"
+                  className={
+                    a.id === selectedId
+                      ? 'integ-list-item on'
+                      : 'integ-list-item'
+                  }
+                  onClick={() => setSelectedId(a.id)}
+                >
+                  <strong>@{a.name}</strong>
+                  <span className="integ-list-purpose">{purposeLabel(a)}</span>
+                  <span className="integ-list-status">{statusLabel(a)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="integ-detail">
+          {selected ? (
+            <>
+              <div className="integ-detail-head">
+                <h2>@{selected.name}</h2>
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  onClick={() => void toggleEnabled(selected)}
+                >
+                  {selected.enabled ? 'Pausar' : 'Activar'}
+                </button>
+              </div>
+              <p className="integ-muted">{statusLabel(selected)}</p>
+              <label className="integ-field">
+                Para qué es
+                <input
+                  value={purposeDraft}
+                  onChange={(e) => setPurposeDraft(e.target.value)}
+                />
+              </label>
+              <label className="integ-field">
+                Contexto que usa para responder
+                <textarea
+                  value={ctxDraft}
+                  onChange={(e) => setCtxDraft(e.target.value)}
+                  rows={12}
+                  placeholder="Actualizá el knowledge: ficha, FAQs, lo que no debe inventar…"
+                />
+              </label>
+              <button
+                type="button"
+                className="integ-primary"
+                disabled={saving}
+                onClick={() => void saveSelected()}
+              >
+                {saving ? 'Guardando…' : 'Guardar contexto'}
+              </button>
+            </>
+          ) : (
+            <p className="integ-muted">Elegí una integración de la lista.</p>
+          )}
+        </section>
+      </div>
+    </div>
+  )
+}

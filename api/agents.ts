@@ -63,10 +63,29 @@ export default async function handler(
     }
 
     if (req.method === 'POST' && !agentId) {
-      const body = (req.body ?? {}) as { name?: string; description?: string }
+      const body = (req.body ?? {}) as {
+        name?: string
+        description?: string
+        mode?: string
+        replyPolicy?: string
+        knowledge?: string
+        systemPrompt?: string
+        enabled?: boolean
+      }
       const name = String(body.name ?? '').trim()
       if (!name) {
         res.status(400).json({ ok: false, error: 'Nombre requerido' })
+        return
+      }
+      if (body.mode !== undefined && !VALID_MODE.has(body.mode)) {
+        res.status(400).json({ ok: false, error: 'mode inválido' })
+        return
+      }
+      if (
+        body.replyPolicy !== undefined &&
+        !VALID_POLICY.has(body.replyPolicy as ReplyPolicy)
+      ) {
+        res.status(400).json({ ok: false, error: 'replyPolicy inválida' })
         return
       }
       try {
@@ -74,6 +93,14 @@ export default async function handler(
           ownerUserId: user.id,
           name,
           description: body.description,
+          mode:
+            body.mode === 'hosted' || body.mode === 'external'
+              ? body.mode
+              : undefined,
+          replyPolicy: body.replyPolicy as ReplyPolicy | undefined,
+          knowledge: body.knowledge,
+          systemPrompt: body.systemPrompt,
+          enabled: body.enabled,
         })
         res.status(201).json({ ok: true, agent: publicAgentShape(agent) })
       } catch (err) {

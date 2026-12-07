@@ -65,25 +65,137 @@
     const s = document.createElement('style')
     s.id = 'bridge-widget-styles'
     s.textContent = `
-#bridge-widget-root{font-family:system-ui,-apple-system,sans-serif;font-size:14px;line-height:1.4;color:#e8e8ec;box-sizing:border-box}
+#bridge-widget-root{
+  --bw-bg:#12131a;
+  --bw-panel:#1a1b23;
+  --bw-ink:#e8e8ec;
+  --bw-line:#333;
+  --bw-accent:#4a6cf7;
+  --bw-visitor:#2d4a7a;
+  --bw-agent:#2a2b36;
+  --bw-input-bg:#0e0f14;
+  --bw-err-bg:#3a1515;
+  --bw-err:#f88;
+  --bw-cta:#8ab4ff;
+  --bw-btn-ink:#fff;
+  font-family:system-ui,-apple-system,sans-serif;
+  font-size:14px;
+  line-height:1.4;
+  color:var(--bw-ink);
+  box-sizing:border-box
+}
+#bridge-widget-root[data-theme="light"]{
+  --bw-bg:#c5cfd4;
+  --bw-panel:#d9e0e4;
+  --bw-ink:#14181c;
+  --bw-line:#c3ccd2;
+  --bw-accent:#d6ff3f;
+  --bw-visitor:#14181c;
+  --bw-agent:#eef2f4;
+  --bw-input-bg:#f3f6f8;
+  --bw-err-bg:#f5e0e0;
+  --bw-err:#8a2b2b;
+  --bw-cta:#2a3138;
+  --bw-btn-ink:#14181c
+}
 #bridge-widget-root *{box-sizing:border-box}
-.bw-panel{display:flex;flex-direction:column;height:100%;min-height:320px;background:#1a1b23;border:1px solid #333;border-radius:12px;overflow:hidden}
-.bw-head{padding:10px 12px;background:#12131a;border-bottom:1px solid #333;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.bw-panel{display:flex;flex-direction:column;height:100%;min-height:320px;background:var(--bw-panel);border:1px solid var(--bw-line);border-radius:12px;overflow:hidden;color:var(--bw-ink)}
+.bw-head{padding:10px 12px;background:var(--bw-bg);border-bottom:1px solid var(--bw-line);display:flex;align-items:center;justify-content:space-between;gap:8px}
 .bw-head strong{font-size:13px}
-.bw-cta{font-size:12px;color:#8ab4ff;text-decoration:none;white-space:nowrap}
+.bw-head-actions{display:flex;align-items:center;gap:8px;margin-left:auto}
+.bw-close{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:none;border-radius:8px;background:transparent;color:inherit;cursor:pointer;font-size:18px;line-height:1;opacity:.75}
+.bw-close:hover{opacity:1;background:var(--bw-agent)}
+.bw-cta{font-size:12px;color:var(--bw-cta);text-decoration:none;white-space:nowrap}
 .bw-cta:hover{text-decoration:underline}
 .bw-msgs{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px}
 .bw-msg{max-width:88%;padding:8px 10px;border-radius:10px;word-break:break-word}
-.bw-msg--visitor{align-self:flex-end;background:#2d4a7a}
-.bw-msg--agent{align-self:flex-start;background:#2a2b36}
+.bw-msg--visitor{align-self:flex-end;background:var(--bw-visitor);color:var(--bw-panel)}
+#bridge-widget-root[data-theme="light"] .bw-msg--visitor{color:var(--bw-accent)}
+.bw-msg--agent{align-self:flex-start;background:var(--bw-agent)}
 .bw-author{font-size:11px;opacity:.75;margin-bottom:2px}
-.bw-foot{display:flex;gap:8px;padding:10px;border-top:1px solid #333;background:#12131a}
-.bw-foot input{flex:1;padding:8px 10px;border:1px solid #444;border-radius:8px;background:#0e0f14;color:inherit}
-.bw-foot button{padding:8px 14px;border:none;border-radius:8px;background:#4a6cf7;color:#fff;cursor:pointer}
+.bw-foot{display:flex;gap:8px;padding:10px;border-top:1px solid var(--bw-line);background:var(--bw-bg)}
+.bw-foot input{flex:1;padding:8px 10px;border:1px solid var(--bw-line);border-radius:8px;background:var(--bw-input-bg);color:inherit}
+.bw-foot button{padding:8px 14px;border:none;border-radius:8px;background:var(--bw-accent);color:var(--bw-btn-ink);cursor:pointer;font-weight:600}
 .bw-foot button:disabled{opacity:.5;cursor:not-allowed}
-.bw-err{padding:8px 12px;font-size:12px;color:#f88;background:#3a1515}
+.bw-err{padding:8px 12px;font-size:12px;color:var(--bw-err);background:var(--bw-err-bg)}
+.bw-launcher-host{position:fixed;bottom:16px;right:16px;z-index:99999;display:flex;flex-direction:column;align-items:flex-end;gap:12px;width:auto;height:auto;pointer-events:none}
+.bw-launcher-host .bw-launcher{pointer-events:auto;position:relative;z-index:2}
+.bw-scrim{
+  position:fixed;inset:0;z-index:99998;
+  background:rgba(20,24,28,.32);
+  opacity:0;pointer-events:none;border:0;padding:0;margin:0;cursor:pointer
+}
+.bw-scrim.bw-open{pointer-events:auto}
+.bw-launcher-host .bw-panel{
+  position:absolute;right:0;bottom:calc(100% + 12px);z-index:2;
+  width:min(360px,calc(100vw - 32px));height:420px;min-height:0;
+  box-shadow:0 18px 50px rgba(20,24,28,.22);
+  transform-origin:bottom right;
+  opacity:0;transform:translateY(56px) scale(0.88);
+  pointer-events:none;visibility:hidden
+}
+.bw-launcher-host .bw-panel.bw-open{
+  opacity:1;transform:translateY(0) scale(1);
+  pointer-events:auto;visibility:visible
+}
+.bw-launcher{
+  --bw-accent:#4a6cf7;
+  --bw-btn-ink:#fff;
+  --bw-ink:#e8e8ec;
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  min-width:56px;min-height:56px;padding:0 18px;
+  border:none;border-radius:999px;cursor:pointer;
+  background:var(--bw-accent);color:var(--bw-btn-ink);
+  font:600 14px/1 system-ui,-apple-system,sans-serif;
+  box-shadow:0 8px 24px rgba(0,0,0,.2);
+  transition:transform 120ms ease
+}
+.bw-launcher:hover{filter:brightness(1.05)}
+.bw-launcher:active{transform:scale(0.96)}
+.bw-launcher:focus-visible{outline:2px solid var(--bw-accent);outline-offset:3px}
+.bw-launcher[data-theme="light"]{
+  --bw-accent:#d6ff3f;
+  --bw-btn-ink:#14181c;
+  --bw-ink:#14181c;
+  color:var(--bw-btn-ink)
+}
+.bw-launcher-icon{display:inline-flex;width:22px;height:22px}
+.bw-launcher-icon svg{width:100%;height:100%;fill:currentColor}
+.bw-launcher-label{white-space:nowrap}
+.bw-launcher[aria-expanded="true"] .bw-launcher-label{display:none}
+.bw-launcher[aria-expanded="true"]{padding:0;width:56px}
+@media (prefers-reduced-motion:reduce){
+  .bw-launcher{transition:none}
+}
 `
     document.head.appendChild(s)
+  }
+
+  function svgIcon(pathD) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    svg.setAttribute('viewBox', '0 0 24 24')
+    svg.setAttribute('aria-hidden', 'true')
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+    path.setAttribute('d', pathD)
+    svg.appendChild(path)
+    return svg
+  }
+
+  function chatIcon() {
+    return svgIcon(
+      'M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 4v-4H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm2 4v2h12V8H6zm0 4v2h8v-2H6z',
+    )
+  }
+
+  function closeIcon() {
+    return svgIcon(
+      'M18.3 5.7a1 1 0 0 0-1.4 0L12 10.6 7.1 5.7a1 1 0 0 0-1.4 1.4l4.9 4.9-4.9 4.9a1 1 0 1 0 1.4 1.4l4.9-4.9 4.9 4.9a1 1 0 0 0 1.4-1.4L13.4 12l4.9-4.9a1 1 0 0 0 0-1.4z',
+    )
+  }
+
+  function replaceChildren(el, node) {
+    while (el.firstChild) el.removeChild(el.firstChild)
+    el.appendChild(node)
   }
 
   function mount(target, opts) {
@@ -91,17 +203,46 @@
     const root = document.createElement('div')
     root.id = 'bridge-widget-root'
     root.className = 'bw-panel'
+    if (opts.theme) root.setAttribute('data-theme', opts.theme)
+    if (opts.launcher) {
+      root.setAttribute('aria-hidden', 'true')
+      try {
+        root.inert = true
+      } catch {
+        /* ignore */
+      }
+    }
 
     const header = document.createElement('div')
     header.className = 'bw-head'
     const title = document.createElement('strong')
     title.textContent = 'Cargando…'
-    const cta = document.createElement('a')
-    cta.className = 'bw-cta'
-    cta.target = '_blank'
-    cta.rel = 'noopener noreferrer'
     header.appendChild(title)
-    header.appendChild(cta)
+
+    const headActions = document.createElement('div')
+    headActions.className = 'bw-head-actions'
+
+    let cta = null
+    if (!opts.hideCta) {
+      cta = document.createElement('a')
+      cta.className = 'bw-cta'
+      cta.target = '_blank'
+      cta.rel = 'noopener noreferrer'
+      cta.hidden = true
+      headActions.appendChild(cta)
+    }
+
+    let closeBtn = null
+    if (opts.launcher) {
+      closeBtn = document.createElement('button')
+      closeBtn.type = 'button'
+      closeBtn.className = 'bw-close'
+      closeBtn.setAttribute('aria-label', 'Cerrar chat')
+      closeBtn.textContent = '\u00d7'
+      headActions.appendChild(closeBtn)
+    }
+
+    header.appendChild(headActions)
 
     const errBox = document.createElement('div')
     errBox.className = 'bw-err'
@@ -128,6 +269,184 @@
     root.appendChild(foot)
     target.appendChild(root)
 
+    let launcher = null
+    let scrim = null
+    let open = !opts.launcher
+    let motionAnims = []
+    let motionGen = 0
+
+    const MOTION_MS = 420
+    const MOTION_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)'
+    const PANEL_FROM = { opacity: 0, transform: 'translateY(56px) scale(0.88)' }
+    const PANEL_TO = { opacity: 1, transform: 'translateY(0) scale(1)' }
+
+    function prefersReducedMotion() {
+      return (
+        typeof matchMedia === 'function' &&
+        matchMedia('(prefers-reduced-motion: reduce)').matches
+      )
+    }
+
+    function cancelMotion() {
+      for (const a of motionAnims) {
+        try {
+          a.cancel()
+        } catch {
+          /* ignore */
+        }
+      }
+      motionAnims = []
+    }
+
+    function runMotion(el, keyframes, onDone) {
+      if (!el || typeof el.animate !== 'function' || prefersReducedMotion()) {
+        if (onDone) onDone()
+        return null
+      }
+      const anim = el.animate(keyframes, {
+        duration: MOTION_MS,
+        easing: MOTION_EASE,
+        fill: 'forwards',
+      })
+      motionAnims.push(anim)
+      // Only fire onDone when the animation finishes naturally — not on cancel().
+      anim.finished
+        .then(() => {
+          if (onDone) onDone()
+        })
+        .catch(() => {
+          /* cancelled or aborted */
+        })
+      return anim
+    }
+
+    function setPanelClosedExtras() {
+      root.style.visibility = 'hidden'
+      try {
+        root.inert = true
+      } catch {
+        /* ignore */
+      }
+    }
+
+    function syncLauncherChrome() {
+      if (!launcher) return
+      launcher.setAttribute('aria-expanded', open ? 'true' : 'false')
+      const icon = launcher.querySelector('.bw-launcher-icon')
+      if (icon) replaceChildren(icon, open ? closeIcon() : chatIcon())
+      launcher.setAttribute(
+        'aria-label',
+        open ? 'Cerrar chat' : 'Abrir chat',
+      )
+    }
+
+    function setOpen(next) {
+      if (opts.launcher && open === next) return
+      open = next
+      if (!opts.launcher) {
+        syncLauncherChrome()
+        return
+      }
+
+      cancelMotion()
+      const gen = ++motionGen
+      root.setAttribute('aria-hidden', open ? 'false' : 'true')
+      syncLauncherChrome()
+
+      if (open) {
+        try {
+          root.inert = false
+        } catch {
+          /* ignore */
+        }
+        root.style.visibility = 'visible'
+        root.classList.add('bw-open')
+        if (scrim) {
+          scrim.classList.add('bw-open')
+          scrim.hidden = false
+        }
+        // End-state styles first so fill:forwards lands cleanly; WAAPI still plays from→to.
+        root.style.opacity = '0'
+        root.style.transform = PANEL_FROM.transform
+        runMotion(root, [PANEL_FROM, PANEL_TO], () => {
+          if (gen !== motionGen || !open) return
+          root.style.opacity = ''
+          root.style.transform = ''
+          try {
+            input.focus()
+          } catch {
+            /* ignore */
+          }
+        })
+        if (scrim) {
+          scrim.style.opacity = '0'
+          runMotion(scrim, [{ opacity: 0 }, { opacity: 1 }], () => {
+            if (gen !== motionGen || !open) return
+            scrim.style.opacity = ''
+          })
+        }
+      } else {
+        root.classList.add('bw-open') // keep visible while closing anim runs
+        const finishClose = () => {
+          if (gen !== motionGen || open) return
+          root.classList.remove('bw-open')
+          root.style.opacity = ''
+          root.style.transform = ''
+          setPanelClosedExtras()
+          if (scrim) {
+            scrim.classList.remove('bw-open')
+            scrim.hidden = true
+            scrim.style.opacity = ''
+          }
+        }
+        if (prefersReducedMotion()) {
+          finishClose()
+          return
+        }
+        runMotion(root, [PANEL_TO, PANEL_FROM], finishClose)
+        if (scrim) runMotion(scrim, [{ opacity: 1 }, { opacity: 0 }])
+      }
+    }
+
+    if (opts.launcher) {
+      target.classList.add('bw-launcher-host')
+      scrim = document.createElement('button')
+      scrim.type = 'button'
+      scrim.className = 'bw-scrim'
+      scrim.setAttribute('aria-label', 'Cerrar chat')
+      scrim.hidden = true
+      // Scrim covers the page; keep it on body so fixed inset works outside the FAB host.
+      document.body.appendChild(scrim)
+
+      launcher = document.createElement('button')
+      launcher.type = 'button'
+      launcher.className = 'bw-launcher'
+      if (opts.theme) launcher.setAttribute('data-theme', opts.theme)
+      launcher.setAttribute('aria-expanded', 'false')
+      launcher.setAttribute('aria-controls', 'bridge-widget-root')
+      launcher.setAttribute('aria-label', 'Abrir chat')
+      const icon = document.createElement('span')
+      icon.className = 'bw-launcher-icon'
+      replaceChildren(icon, chatIcon())
+      const label = document.createElement('span')
+      label.className = 'bw-launcher-label'
+      label.textContent = 'Preguntá'
+      launcher.appendChild(icon)
+      launcher.appendChild(label)
+      target.appendChild(launcher)
+
+      launcher.addEventListener('click', () => setOpen(!open))
+      scrim.addEventListener('click', () => setOpen(false))
+      if (closeBtn) {
+        closeBtn.addEventListener('click', () => setOpen(false))
+      }
+      document.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Escape' && open) {
+          setOpen(false)
+        }
+      })
+    }
+
     const tid = threadId()
     let pollTimer = null
     let sending = false
@@ -142,14 +461,28 @@
       errBox.textContent = msg
     }
 
-    function safeHttpUrl(raw, fallback) {
+    function safeHttpUrl(raw) {
       try {
-        const u = new URL(String(raw || ''), fallback || opts.base)
+        const u = new URL(String(raw || ''))
         if (u.protocol !== 'http:' && u.protocol !== 'https:') return null
         return u.href
       } catch {
         return null
       }
+    }
+
+    function setCta(href, label) {
+      if (!cta || opts.hideCta) return
+      if (!href) {
+        cta.hidden = true
+        cta.removeAttribute('href')
+        if (cta.parentNode) cta.parentNode.removeChild(cta)
+        return
+      }
+      cta.href = href
+      cta.textContent = label || 'Abrir en Bridge'
+      cta.hidden = false
+      if (!cta.parentNode) headActions.insertBefore(cta, closeBtn || null)
     }
 
     function renderMessages(list) {
@@ -180,9 +513,13 @@
         throw new Error(data.error || 'No se pudo cargar el widget')
       }
       title.textContent = data.agentName || data.siteName || 'Chat'
-      const href = safeHttpUrl(data.ctaUrl, opts.base) || opts.base
-      cta.href = href
-      cta.textContent = data.ctaLabel || 'Abrir en Bridge'
+      if (opts.hideCta) {
+        setCta(null)
+        return
+      }
+      const raw = typeof data.ctaUrl === 'string' ? data.ctaUrl.trim() : ''
+      const href = raw ? safeHttpUrl(raw) : null
+      setCta(href, data.ctaLabel)
     }
 
     async function poll() {
@@ -250,8 +587,11 @@
     })()
 
     return function destroy() {
+      cancelMotion()
       if (pollTimer) clearInterval(pollTimer)
       root.remove()
+      if (launcher) launcher.remove()
+      if (scrim) scrim.remove()
     }
   }
 
@@ -263,15 +603,32 @@
     return
   }
 
+  const theme = ((el && el.getAttribute('data-theme')) || '').trim().toLowerCase()
+  const hideCta = el && el.getAttribute('data-hide-cta') === '1'
+  const wantLauncher = el && el.getAttribute('data-launcher') === '1'
+
   const targetId = (el && el.getAttribute('data-target')) || ''
   let target = targetId ? document.getElementById(targetId) : null
+  let floating = false
   if (!target) {
     target = document.createElement('div')
     target.id = 'bridge-widget-mount'
-    target.style.cssText =
-      'position:fixed;bottom:16px;right:16px;width:min(360px,calc(100vw - 32px));height:420px;z-index:99999'
     document.body.appendChild(target)
+    floating = true
   }
 
-  mount(target, { key, base })
+  // Launcher: explicit data-launcher=1, or floating mount (no sized embed target).
+  const launcher = wantLauncher || (floating && !targetId)
+
+  if (launcher) {
+    target.classList.add('bw-launcher-host')
+    // Clear any host page sizing that would reserve a closed empty panel.
+    target.style.width = 'auto'
+    target.style.height = 'auto'
+  } else if (floating) {
+    target.style.cssText =
+      'position:fixed;bottom:16px;right:16px;width:min(360px,calc(100vw - 32px));height:420px;z-index:99999'
+  }
+
+  mount(target, { key, base, theme, hideCta, launcher })
 })()

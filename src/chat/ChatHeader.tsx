@@ -8,6 +8,7 @@ type Props = {
   username: string | null
   onLogout: () => void
   onOpenAgents?: () => void
+  onOpenIntegrations?: () => void
   onUsernameSaved: (username: string | null) => void
 }
 
@@ -23,6 +24,7 @@ export function ChatHeader({
   username,
   onLogout,
   onOpenAgents,
+  onOpenIntegrations,
   onUsernameSaved,
 }: Props) {
   const [aliasOpen, setAliasOpen] = useState(false)
@@ -86,13 +88,26 @@ export function ChatHeader({
         </p>
       </div>
       <div className="chat-header-user">
-        {onOpenAgents ? (
+        {onOpenIntegrations ? (
           <button
             type="button"
             className="btn-agents"
-            onClick={onOpenAgents}
+            onClick={onOpenIntegrations}
+            title="Integraciones"
           >
-            Agentes
+            <span className="btn-label-full">Integraciones</span>
+            <span className="btn-label-short">Integ.</span>
+          </button>
+        ) : null}
+        {onOpenAgents ? (
+          <button
+            type="button"
+            className="btn-agents btn-agents-secondary"
+            onClick={onOpenAgents}
+            title="Avanzado"
+          >
+            <span className="btn-label-full">Avanzado</span>
+            <span className="btn-label-short">Más</span>
           </button>
         ) : null}
         <div className="user-alias-wrap">

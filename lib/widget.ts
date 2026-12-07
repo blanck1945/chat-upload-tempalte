@@ -16,15 +16,20 @@ import { getTurso, MAX_BODY_LEN } from './turso.js'
 export const DEFAULT_WIDGET_CTA_URL =
   'https://chat-upload-tempalte.vercel.app'
 
-/** Only http(s) absolute URLs; rejects javascript:/data:/etc. */
+/**
+ * Only http(s) absolute URLs; rejects javascript:/data:/etc.
+ * Empty string or null → "" (no CTA). Undefined → fallback (create without field).
+ */
 export function sanitizeCtaUrl(
   raw: string | undefined | null,
   fallback = DEFAULT_WIDGET_CTA_URL,
 ): string {
-  const trimmed = (raw ?? '').trim()
-  const candidate = trimmed || fallback
+  if (raw === null) return ''
+  if (raw === undefined) return fallback
+  const trimmed = raw.trim()
+  if (!trimmed) return ''
   try {
-    const u = new URL(candidate)
+    const u = new URL(trimmed)
     if (u.protocol !== 'http:' && u.protocol !== 'https:') return fallback
     return u.toString()
   } catch {
@@ -95,7 +100,11 @@ function mapSiteRow(row: Record<string, unknown>): WidgetSite {
     ownerUserId: String(row.owner_user_id),
     name: String(row.name),
     allowedOrigins,
-    ctaUrl: String(row.cta_url ?? DEFAULT_WIDGET_CTA_URL),
+    // Empty string stays empty (no CTA); null/undefined column → default URL.
+    ctaUrl:
+      row.cta_url == null
+        ? DEFAULT_WIDGET_CTA_URL
+        : String(row.cta_url),
     ctaLabel: String(row.cta_label ?? 'Abrir en Bridge'),
     createdAt: String(row.created_at),
     revokedAt: row.revoked_at == null ? null : String(row.revoked_at),
@@ -298,7 +307,8 @@ export async function createWidgetSite(input: {
   ownerUserId: string
   name: string
   allowedOrigins: string[]
-  ctaUrl?: string
+  /** Omit → default Bridge URL; `""` or `null` → no CTA. */
+  ctaUrl?: string | null
   ctaLabel?: string
 }): Promise<{ site: WidgetSite; siteKey: string } | null> {
   const agent = await getAgentForOwner(input.agentId, input.ownerUserId)

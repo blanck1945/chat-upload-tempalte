@@ -557,6 +557,11 @@ export async function createAgent(input: {
   ownerUserId: string
   name: string
   description?: string
+  mode?: AgentMode
+  replyPolicy?: ReplyPolicy
+  knowledge?: string
+  systemPrompt?: string
+  enabled?: boolean
 }): Promise<ChatAgent> {
   const db = getTurso()
   await ensureAgentsSchema(db)
@@ -574,20 +579,42 @@ export async function createAgent(input: {
   if (count >= MAX_AGENTS_PER_USER) {
     throw new Error(`Máximo ${MAX_AGENTS_PER_USER} agentes por usuario.`)
   }
+  const mode: AgentMode =
+    input.mode === 'hosted' || input.mode === 'external'
+      ? input.mode
+      : 'external'
+  const replyPolicy: ReplyPolicy =
+    input.replyPolicy === 'off' ||
+    input.replyPolicy === 'always' ||
+    input.replyPolicy === 'keywords' ||
+    input.replyPolicy === 'mention'
+      ? input.replyPolicy
+      : 'off'
+  const enabled = input.enabled === false ? 0 : 1
+  const knowledge = (input.knowledge ?? '').slice(0, 12_000)
+  const systemPrompt = (input.systemPrompt ?? '').slice(0, 4_000)
+  const model = mode === 'hosted' ? 'glm-4.6' : null
   const id = crypto.randomUUID()
   const now = new Date().toISOString()
   await db.execute({
     sql: `
       INSERT INTO chat_agents (
         id, owner_user_id, name, description, enabled,
-        reply_policy, reply_keywords, mode, system_prompt, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, 1, 'off', '', 'external', '', ?, ?)
+        reply_policy, reply_keywords, mode, model, system_prompt, knowledge,
+        created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?)
     `,
     args: [
       id,
       input.ownerUserId,
       name,
       (input.description ?? '').slice(0, 500),
+      enabled,
+      replyPolicy,
+      mode,
+      model,
+      systemPrompt,
+      knowledge,
       now,
       now,
     ],

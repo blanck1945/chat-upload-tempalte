@@ -28,9 +28,15 @@ type Props = {
   user: AuthUser
   onLogout: () => void
   onUserChange: (user: AuthUser) => void
+  onOpenIntegrations?: () => void
 }
 
-export function ChatPage({ user, onLogout, onUserChange }: Props) {
+export function ChatPage({
+  user,
+  onLogout,
+  onUserChange,
+  onOpenIntegrations,
+}: Props) {
   const userEmail = user.email
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [hasMore, setHasMore] = useState(false)
@@ -388,6 +394,7 @@ export function ChatPage({ user, onLogout, onUserChange }: Props) {
         username={user.username}
         onLogout={onLogout}
         onOpenAgents={() => setAgentsOpen(true)}
+        onOpenIntegrations={onOpenIntegrations}
         onUsernameSaved={(username) => onUserChange({ ...user, username })}
       />
       <AgentsPanel open={agentsOpen} onClose={() => setAgentsOpen(false)} />

@@ -198,12 +198,14 @@ async function runHostedOnce(
   human: ChatMessage,
   recent: ChatMessage[],
 ): Promise<void> {
+  // Sin ZAI_API_KEY: no publicar nada en el chat (ni gaps ni avisos).
+  if (!zaiConfig().configured) return
+
   const perAgent = await checkRateLimit(agent.id, 'hosted')
   if (!perAgent.ok) return
   const global = await checkRateLimit('__global__', 'hosted')
   if (!global.ok) return
 
-  const cfg = zaiConfig()
   const messages: Array<{
     role: 'system' | 'user' | 'assistant'
     content: string
@@ -216,6 +218,8 @@ async function runHostedOnce(
 
   let parsed: ParsedHosted
   if (!zaiResult.ok || !zaiResult.text) {
+    // Fallos de proveedor: silencio en el chat (no spam de "Z.ai…").
+    if (zaiResult.simulated && zaiResult.error === 'missing_key') return
     const reason = await syntheticGapReason(zaiResult)
     parsed = {
       status: 'gap',
@@ -313,6 +317,7 @@ async function autoFollowupGap(
   gap: ChatAgentGap,
   recent: ChatMessage[],
 ): Promise<void> {
+  if (!zaiConfig().configured) return
   const perAgent = await checkRateLimit(agent.id, 'hosted')
   if (!perAgent.ok) return
   const global = await checkRateLimit('__global__', 'hosted')

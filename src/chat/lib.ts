@@ -13,6 +13,7 @@ export type ChatMessage = {
   authorType?: AuthorType
   authorId?: string | null
   replyToId?: string | null
+  roomId?: string
   body: string
   attachments?: ChatAttachment[]
   createdAt: string
@@ -22,6 +23,18 @@ export type PendingFile = {
   id: string
   file: File
   previewUrl?: string
+}
+
+/** Room del chat humano compartido; sin auto-respuestas de agentes. */
+export const DEFAULT_ROOM_ID = 'general'
+
+export type ChatRoomOption = {
+  id: string
+  label: string
+}
+
+export function agentRoomId(agentId: string): string {
+  return `agent:${agentId}`
 }
 
 export const MAX_AUTHOR_LEN = 80

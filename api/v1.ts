@@ -7,6 +7,7 @@ import {
 } from '../lib/agents.js'
 import { applyCors } from '../lib/cors.js'
 import {
+  agentRoomId,
   countAgentWritesLastMinute,
   getChatMessageById,
   insertChatMessage,
@@ -208,6 +209,7 @@ export default async function handler(
       if (!subId && req.method === 'GET') {
         const auth = await requireAgent(req, res, 'messages:read')
         if (!auth) return
+        const roomId = agentRoomId(auth.agent.id)
 
         const rawLimit = Number(req.query.limit)
         const limit = Number.isFinite(rawLimit) ? rawLimit : 20
@@ -225,7 +227,11 @@ export default async function handler(
         }
 
         if (after) {
-          const { messages, hasMore } = await listChatMessagesSince(after, limit)
+          const { messages, hasMore } = await listChatMessagesSince(
+            after,
+            limit,
+            roomId,
+          )
           res.status(200).json({
             ok: true,
             messages: messages.map((m) => publicMessage(m)!),
@@ -234,7 +240,11 @@ export default async function handler(
           return
         }
 
-        const { messages, hasMore } = await listChatMessages({ limit, before })
+        const { messages, hasMore } = await listChatMessages({
+          limit,
+          before,
+          roomId,
+        })
         res.status(200).json({
           ok: true,
           messages: messages.map((m) => publicMessage(m)!),
@@ -299,6 +309,7 @@ export default async function handler(
           authorType: 'agent',
           authorId: auth.agent.id,
           replyToId,
+          roomId: agentRoomId(auth.agent.id),
           id: idemKey
             ? idempotencyMessageId(auth.agent.id, idemKey)
             : undefined,

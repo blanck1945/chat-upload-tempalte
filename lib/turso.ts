@@ -18,6 +18,34 @@ export type ChatAttachment = {
 
 export type AuthorType = 'human' | 'agent' | 'legacy'
 
+export const DEFAULT_ROOM = 'general'
+const AGENT_ROOM_RE =
+  /^agent:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i
+
+/** Room id del chat 1:1 de un agente. */
+export function agentRoomId(agentId: string): string {
+  return `agent:${agentId.toLowerCase()}`
+}
+
+/** Extrae el agentId de un room `agent:<uuid>`; null si no matchea (p. ej. `general`). */
+export function parseAgentRoomId(roomId: string): string | null {
+  const m = AGENT_ROOM_RE.exec(roomId)
+  return m ? m[1]!.toLowerCase() : null
+}
+
+/**
+ * Normaliza un room crudo (query/body) a `general` o `agent:<uuid>`.
+ * `null`/`undefined`/vacío → `general`. Formato inválido → null (400 en la API).
+ */
+export function normalizeRoomId(raw: unknown): string | null {
+  if (raw == null) return DEFAULT_ROOM
+  const v = typeof raw === 'string' ? raw.trim() : ''
+  if (!v) return DEFAULT_ROOM
+  if (v === DEFAULT_ROOM) return DEFAULT_ROOM
+  const agentId = parseAgentRoomId(v)
+  return agentId ? agentRoomId(agentId) : null
+}
+
 export type ChatMessage = {
   id: string
   author: string
@@ -26,6 +54,7 @@ export type ChatMessage = {
   body: string
   attachments: ChatAttachment[]
   replyToId: string | null
+  roomId: string
   createdAt: string
 }
 
@@ -76,6 +105,14 @@ export async function ensureChatSchema(db: Client = getTurso()): Promise<void> {
       await tryAlter(db, `ALTER TABLE chat_messages ADD COLUMN author_type TEXT`)
       await tryAlter(db, `ALTER TABLE chat_messages ADD COLUMN author_id TEXT`)
       await tryAlter(db, `ALTER TABLE chat_messages ADD COLUMN reply_to_id TEXT`)
+      await tryAlter(
+        db,
+        `ALTER TABLE chat_messages ADD COLUMN room_id TEXT NOT NULL DEFAULT '${DEFAULT_ROOM}'`,
+      )
+      await db.execute(`
+        CREATE INDEX IF NOT EXISTS idx_chat_messages_room_created
+        ON chat_messages (room_id, created_at DESC)
+      `)
     })().catch((err) => {
       schemaReady = null
       throw err
@@ -115,7 +152,7 @@ function mapAuthorType(raw: unknown): AuthorType {
 
 const MESSAGE_SELECT = `
   id, author, body, attachments, created_at,
-  author_type, author_id, reply_to_id
+  author_type, author_id, reply_to_id, room_id
 `
 
 function mapRows(rows: Array<Record<string, unknown>>): ChatMessage[] {
@@ -127,6 +164,7 @@ function mapRows(rows: Array<Record<string, unknown>>): ChatMessage[] {
     body: String(row.body ?? ''),
     attachments: parseAttachments(row.attachments),
     replyToId: row.reply_to_id == null ? null : String(row.reply_to_id),
+    roomId: row.room_id == null ? DEFAULT_ROOM : String(row.room_id),
     createdAt: String(row.created_at),
   }))
 }
@@ -134,6 +172,7 @@ function mapRows(rows: Array<Record<string, unknown>>): ChatMessage[] {
 export async function listChatMessages(opts?: {
   limit?: number
   before?: string
+  roomId?: string
 }): Promise<ListChatResult> {
   const db = getTurso()
   await ensureChatSchema(db)
@@ -142,6 +181,7 @@ export async function listChatMessages(opts?: {
     Math.max(1, opts?.limit ?? DEFAULT_CHAT_LIMIT),
   )
   const before = opts?.before?.trim() || ''
+  const roomId = opts?.roomId?.trim() || DEFAULT_ROOM
   const fetchCount = capped + 1
 
   const result = before
@@ -149,20 +189,21 @@ export async function listChatMessages(opts?: {
         sql: `
           SELECT ${MESSAGE_SELECT}
           FROM chat_messages
-          WHERE created_at < ?
+          WHERE room_id = ? AND created_at < ?
           ORDER BY created_at DESC
           LIMIT ?
         `,
-        args: [before, fetchCount],
+        args: [roomId, before, fetchCount],
       })
     : await db.execute({
         sql: `
           SELECT ${MESSAGE_SELECT}
           FROM chat_messages
+          WHERE room_id = ?
           ORDER BY created_at DESC
           LIMIT ?
         `,
-        args: [fetchCount],
+        args: [roomId, fetchCount],
       })
 
   const mapped = mapRows(result.rows as Array<Record<string, unknown>>)
@@ -177,6 +218,7 @@ export async function listChatMessages(opts?: {
 export async function listChatMessagesSince(
   after: string,
   limit = 20,
+  roomId: string = DEFAULT_ROOM,
 ): Promise<ListChatResult> {
   const db = getTurso()
   await ensureChatSchema(db)
@@ -188,11 +230,11 @@ export async function listChatMessagesSince(
     sql: `
       SELECT ${MESSAGE_SELECT}
       FROM chat_messages
-      WHERE created_at > ?
+      WHERE room_id = ? AND created_at > ?
       ORDER BY created_at DESC
       LIMIT ?
     `,
-    args: [since, fetchCount],
+    args: [roomId, since, fetchCount],
   })
   const mapped = mapRows(result.rows as Array<Record<string, unknown>>)
   const hasMore = mapped.length > capped
@@ -215,9 +257,10 @@ export async function getChatMessageById(
   return row ? mapRows([row])[0]! : null
 }
 
-/** Últimos N mensajes (newest first) para contexto de webhook. */
+/** Últimos N mensajes (newest first) para contexto de webhook/agente, por room. */
 export async function listRecentChatMessages(
   limit: number,
+  roomId: string = DEFAULT_ROOM,
 ): Promise<ChatMessage[]> {
   const db = getTurso()
   await ensureChatSchema(db)
@@ -226,10 +269,11 @@ export async function listRecentChatMessages(
     sql: `
       SELECT ${MESSAGE_SELECT}
       FROM chat_messages
+      WHERE room_id = ?
       ORDER BY created_at DESC
       LIMIT ?
     `,
-    args: [capped],
+    args: [roomId, capped],
   })
   return mapRows(result.rows as Array<Record<string, unknown>>)
 }
@@ -256,6 +300,7 @@ export async function insertChatMessage(input: {
   authorType?: 'human' | 'agent'
   authorId?: string | null
   replyToId?: string | null
+  roomId?: string
   id?: string
 }): Promise<ChatMessage> {
   const db = getTurso()
@@ -266,13 +311,14 @@ export async function insertChatMessage(input: {
   const authorType = input.authorType ?? null
   const authorId = input.authorId ?? null
   const replyToId = input.replyToId ?? null
+  const roomId = input.roomId?.trim() || DEFAULT_ROOM
 
   if (input.id) {
     await db.execute({
       sql: `
         INSERT OR IGNORE INTO chat_messages
-          (id, author, body, attachments, created_at, author_type, author_id, reply_to_id)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+          (id, author, body, attachments, created_at, author_type, author_id, reply_to_id, room_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
       `,
       args: [
         id,
@@ -283,6 +329,7 @@ export async function insertChatMessage(input: {
         authorType,
         authorId,
         replyToId,
+        roomId,
       ],
     })
     const existing = await getChatMessageById(id)
@@ -291,8 +338,8 @@ export async function insertChatMessage(input: {
     await db.execute({
       sql: `
         INSERT INTO chat_messages
-          (id, author, body, attachments, created_at, author_type, author_id, reply_to_id)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+          (id, author, body, attachments, created_at, author_type, author_id, reply_to_id, room_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
       `,
       args: [
         id,
@@ -303,6 +350,7 @@ export async function insertChatMessage(input: {
         authorType,
         authorId,
         replyToId,
+        roomId,
       ],
     })
   }
@@ -315,6 +363,7 @@ export async function insertChatMessage(input: {
     body: input.body,
     attachments,
     replyToId,
+    roomId,
     createdAt,
   }
 }

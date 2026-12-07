@@ -1,9 +1,8 @@
 import {
-  agentReplyPolicyMatches,
   checkRateLimit,
+  getAgentById,
   idempotencyMessageId,
   insertAgentGap,
-  listHostedCandidates,
   listOpenGapsForAgent,
   markGapsNotified,
   MAX_KNOWLEDGE_LEN,
@@ -15,9 +14,11 @@ import {
 } from './agents.js'
 import { findUserById } from './users.js'
 import {
+  agentRoomId,
   insertChatMessage,
   listRecentChatMessages,
   MAX_BODY_LEN,
+  parseAgentRoomId,
   type ChatMessage,
 } from './turso.js'
 import { zaiChat, zaiConfig } from './zai.js'
@@ -169,6 +170,7 @@ async function postAgentMessage(
   body: string,
   replyToId: string,
   idempotencySuffix: string,
+  roomId: string,
 ): Promise<void> {
   await insertChatMessage({
     id: idempotencyMessageId(agent.id, idempotencySuffix),
@@ -177,6 +179,7 @@ async function postAgentMessage(
     authorType: 'agent',
     authorId: agent.id,
     replyToId,
+    roomId,
   })
 }
 
@@ -197,6 +200,7 @@ async function runHostedOnce(
   agent: ChatAgent,
   human: ChatMessage,
   recent: ChatMessage[],
+  roomId: string,
 ): Promise<void> {
   // Sin ZAI_API_KEY: no publicar nada en el chat (ni gaps ni avisos).
   if (!zaiConfig().configured) return
@@ -238,6 +242,7 @@ async function runHostedOnce(
       parsed.answer,
       human.id,
       `${human.id}:answer`,
+      roomId,
     )
     return
   }
@@ -260,7 +265,7 @@ async function runHostedOnce(
     human.author,
     human.body,
   )
-  await postAgentMessage(agent, gapBody, human.id, `${human.id}:gap`)
+  await postAgentMessage(agent, gapBody, human.id, `${human.id}:gap`, roomId)
 
   const policy = agent.followupPolicy
   if (policy === 'ask_me' || policy === 'auto') {
@@ -268,29 +273,33 @@ async function runHostedOnce(
       parsed.status === 'gap' && parsed.userAck?.trim()
         ? parsed.userAck.trim()
         : DEFAULT_PUBLIC_DEFERRAL
-    await postAgentMessage(agent, ack, human.id, `${human.id}:ack`)
+    await postAgentMessage(agent, ack, human.id, `${human.id}:ack`, roomId)
   }
 }
 
+/**
+ * `general` = chat humano, ningún agente responde. `agent:<id>` = chat 1:1;
+ * ese agente responde siempre a mensajes humanos del room (no aplica la
+ * democión always→mention del timeline compartido: en su propio room, el
+ * agente corre siempre, sin importar replyPolicy=keywords/mention/always).
+ */
 export async function dispatchHostedAgents(
   human: ChatMessage,
+  roomId: string,
 ): Promise<void> {
   if (human.authorType === 'agent') return
 
-  const recent = await listRecentChatMessages(13)
+  const agentId = parseAgentRoomId(roomId)
+  if (!agentId) return
+
+  const agent = await getAgentById(agentId)
+  if (!agent || !agent.enabled || agent.replyPolicy === 'off') return
+  if (agent.mode !== 'hosted') return
+
+  const recent = await listRecentChatMessages(13, roomId)
   if (recentAgentStreak(recent)) return
 
-  const agents = await listHostedCandidates()
-  for (const agent of agents) {
-    // Timeline principal Bridge = chat humano. `always` es para widget/embed;
-    // acá solo dispara con @nombre (o keywords), nunca a todo mensaje.
-    const policyForMainChat =
-      agent.replyPolicy === 'always'
-        ? ({ ...agent, replyPolicy: 'mention' as const })
-        : agent
-    if (!agentReplyPolicyMatches(policyForMainChat, human.body)) continue
-    await runHostedOnce(agent, human, recent)
-  }
+  await runHostedOnce(agent, human, recent, roomId)
 }
 
 async function askMeFollowup(agent: ChatAgent, owner: string): Promise<void> {
@@ -314,6 +323,7 @@ Revisá Agentes → @${agent.name} para responder o ampliar knowledge.`
     authorType: 'agent',
     authorId: agent.id,
     replyToId: gaps[0]!.questionMessageId,
+    roomId: agentRoomId(agent.id),
   })
   await markGapsNotified(gaps.map((g) => g.id))
 }
@@ -337,6 +347,7 @@ async function autoFollowupGap(
     body: gap.questionBody,
     attachments: [],
     replyToId: null,
+    roomId: agentRoomId(agent.id),
     createdAt: gap.createdAt,
   }
 
@@ -361,6 +372,7 @@ async function autoFollowupGap(
     parsed.answer,
     gap.questionMessageId,
     `${gap.id}:followup`,
+    agentRoomId(agent.id),
   )
   await updateGapStatus(gap.id, 'answered')
 }
@@ -368,7 +380,7 @@ async function autoFollowupGap(
 async function autoFollowup(agent: ChatAgent): Promise<void> {
   const gaps = await listOpenGapsForAgent(agent.id, FOLLOWUP_AUTO_MAX)
   if (!gaps.length) return
-  const recent = await listRecentChatMessages(13)
+  const recent = await listRecentChatMessages(13, agentRoomId(agent.id))
   for (const gap of gaps) {
     await autoFollowupGap(agent, gap, recent)
   }

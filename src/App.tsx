@@ -109,7 +109,16 @@ export function App() {
       <IntegrationsPage
         user={user}
         onLogout={() => void logout()}
-        onGoChat={() => navigate('chat')}
+        onGoChat={(agentId) => {
+          if (agentId) {
+            try {
+              sessionStorage.setItem('bridge:pendingRoomAgentId', agentId)
+            } catch {
+              /* ignore */
+            }
+          }
+          navigate('chat')
+        }}
       />
     )
   }

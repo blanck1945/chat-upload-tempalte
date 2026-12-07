@@ -6,6 +6,7 @@ type Props = {
   live: boolean
   userEmail: string
   username: string | null
+  roomLabel: string
   onLogout: () => void
   onOpenAgents?: () => void
   onOpenIntegrations?: () => void
@@ -22,6 +23,7 @@ export function ChatHeader({
   live,
   userEmail,
   username,
+  roomLabel,
   onLogout,
   onOpenAgents,
   onOpenIntegrations,
@@ -77,6 +79,7 @@ export function ChatHeader({
       <div className="chat-header-brand">
         <h1 className="brand-title">Canal</h1>
         <span className="brand-version">v{__APP_VERSION__}</span>
+        <p className="chat-header-room">{roomLabel}</p>
         <p className="chat-header-sub">
           png · jpg · mp4 · zip — hasta {MAX_ATTACHMENTS} archivos de{' '}
           {MAX_FILE_MB} MB

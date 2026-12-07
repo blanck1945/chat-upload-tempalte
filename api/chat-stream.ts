@@ -1,7 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { requireUser } from '../lib/auth.js'
 import { applyCors } from '../lib/cors.js'
-import { listChatMessagesSince } from '../lib/turso.js'
+import { listChatMessagesSince, normalizeRoomId } from '../lib/turso.js'
 
 export const config = {
   maxDuration: 30,
@@ -36,6 +36,12 @@ export default async function handler(
   const user = await requireUser(req, res)
   if (!user) return
 
+  const roomId = normalizeRoomId(req.query.room)
+  if (roomId === null) {
+    res.status(400).json({ ok: false, error: 'room inválido' })
+    return
+  }
+
   let after =
     typeof req.query.after === 'string' && req.query.after.trim()
       ? req.query.after.trim()
@@ -58,7 +64,7 @@ export default async function handler(
   try {
     while (Date.now() - started < HOLD_MS) {
       if (res.writableEnded || res.destroyed) break
-      const { messages } = await listChatMessagesSince(after, 20)
+      const { messages } = await listChatMessagesSince(after, 20, roomId)
       if (messages.length > 0) {
         // messages[0] es el más reciente
         after = messages[0].createdAt

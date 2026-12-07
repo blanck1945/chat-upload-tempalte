@@ -1,14 +1,14 @@
 import { createHmac } from 'node:crypto'
 import {
-  agentReplyPolicyMatches,
   decryptWebhookSecret,
-  listWebhookCandidates,
+  getAgentById,
   recentAgentStreak,
   type ChatAgent,
 } from './agents.js'
 import { assertPublicUrl, fetchPublicManual } from './ssrf.js'
 import {
   listRecentChatMessages,
+  parseAgentRoomId,
   type ChatMessage,
 } from './turso.js'
 
@@ -21,6 +21,7 @@ export type WebhookPayload = {
   message: ChatMessage
   context: ChatMessage[]
   agent: { id: string; name: string }
+  room: string
 }
 
 function signBody(secret: string, timestamp: string, body: string): string {
@@ -67,6 +68,7 @@ async function deliverToAgent(
   agent: ChatAgent,
   message: ChatMessage,
   context: ChatMessage[],
+  roomId: string,
 ): Promise<void> {
   const secret = decryptWebhookSecret(agent.webhookSecretStored)
   if (!secret) return
@@ -75,6 +77,7 @@ async function deliverToAgent(
     message,
     context,
     agent: { id: agent.id, name: agent.name },
+    room: roomId,
   }
   try {
     await postWebhookOnce(agent, secret, payload)
@@ -89,31 +92,37 @@ async function deliverToAgent(
 }
 
 /**
- * Tras un mensaje humano insertado: dispara webhooks según reply_policy.
- * Nunca llamar para author_type=agent.
+ * Tras un mensaje humano insertado en un room `agent:<id>`: entrega el
+ * webhook a ese agente (si está configurado). `general` nunca dispara —
+ * es el chat humano. Nunca llamar para author_type=agent.
  */
 export async function dispatchAgentWebhooks(
   humanMessage: ChatMessage,
+  roomId: string,
 ): Promise<void> {
   if (humanMessage.authorType === 'agent') return
 
-  const recent = await listRecentChatMessages(WEBHOOK_CONTEXT_MESSAGES + 5)
+  const agentId = parseAgentRoomId(roomId)
+  if (!agentId) return
+
+  const agent = await getAgentById(agentId)
+  if (!agent || !agent.enabled || agent.replyPolicy === 'off') return
+  if (agent.mode === 'hosted') return
+  if (!agent.webhookUrl || !agent.webhookSecretStored) return
+
+  const recent = await listRecentChatMessages(
+    WEBHOOK_CONTEXT_MESSAGES + 5,
+    roomId,
+  )
   if (recentAgentStreak(recent)) return
 
   const context = recent
     .filter((m) => m.id !== humanMessage.id)
     .slice(0, WEBHOOK_CONTEXT_MESSAGES)
 
-  const agents = await listWebhookCandidates()
-  for (const agent of agents) {
-    // Mismo criterio que hosted: en el chat principal, `always` ≡ mention.
-    const policyForMainChat =
-      agent.replyPolicy === 'always'
-        ? ({ ...agent, replyPolicy: 'mention' as const })
-        : agent
-    if (!agentReplyPolicyMatches(policyForMainChat, humanMessage.body)) continue
-    await deliverToAgent(agent, humanMessage, context)
-  }
+  // Room propio: siempre entrega (se ignora la democión always→mention del
+  // timeline compartido).
+  await deliverToAgent(agent, humanMessage, context, roomId)
 }
 
 export function isTimestampFresh(tsHeader: string): boolean {

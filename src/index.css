@@ -226,7 +226,7 @@ textarea {
 /* Shell */
 .shell {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
   height: 100vh;
   height: 100dvh;
   max-height: 100dvh;
@@ -241,6 +241,7 @@ textarea {
 
 /* Header */
 .chat-header {
+  grid-row: 1;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -257,6 +258,68 @@ textarea {
   margin: 0.2rem 0 0;
   font-size: 0.8rem;
   color: var(--text-dim);
+}
+
+.chat-header-room {
+  margin: 0.15rem 0 0;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--signal);
+}
+
+/* Room switcher — chips horizontales, scroll táctil en mobile */
+.room-switcher {
+  grid-row: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 1rem;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  background: color-mix(in srgb, var(--ink-1) 70%, transparent);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.room-switcher::-webkit-scrollbar {
+  display: none;
+}
+
+.room-chip {
+  flex-shrink: 0;
+  border: 1px solid var(--line-soft);
+  border-radius: 999px;
+  background: var(--ink-2);
+  color: var(--text-dim);
+  padding: 0.35rem 0.85rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--t-fast) var(--ease-out), color var(--t-fast) var(--ease-out);
+}
+
+.room-chip:hover {
+  background: var(--ink-3);
+  color: var(--text);
+}
+
+.room-chip.active {
+  background: var(--signal);
+  border-color: transparent;
+  color: var(--signal-ink);
+}
+
+@media (max-width: 759px) {
+  .room-switcher {
+    padding: 0.4rem 0.75rem;
+  }
+  .room-chip {
+    padding: 0.3rem 0.7rem;
+    font-size: 0.74rem;
+  }
 }
 
 .live-status {
@@ -552,6 +615,7 @@ textarea {
 
 /* Timeline */
 .timeline-wrap {
+  grid-row: 3;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -1049,6 +1113,7 @@ video.link-preview-media {
 
 /* Composer */
 .composer {
+  grid-row: 4;
   padding: 0.65rem 1rem;
   padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
   background: color-mix(in srgb, var(--ink-1) 82%, transparent);
@@ -1810,6 +1875,14 @@ video.link-preview-media {
   justify-content: space-between;
   align-items: center;
   gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.integ-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
 }
 
 /* Reduced motion */

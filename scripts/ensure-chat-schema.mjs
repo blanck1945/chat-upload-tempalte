@@ -39,6 +39,13 @@ await tryAlter(`ALTER TABLE chat_messages ADD COLUMN attachments TEXT`)
 await tryAlter(`ALTER TABLE chat_messages ADD COLUMN author_type TEXT`)
 await tryAlter(`ALTER TABLE chat_messages ADD COLUMN author_id TEXT`)
 await tryAlter(`ALTER TABLE chat_messages ADD COLUMN reply_to_id TEXT`)
+await tryAlter(
+  `ALTER TABLE chat_messages ADD COLUMN room_id TEXT NOT NULL DEFAULT 'general'`,
+)
+await db.execute(`
+  CREATE INDEX IF NOT EXISTS idx_chat_messages_room_created
+  ON chat_messages (room_id, created_at DESC)
+`)
 
 await db.execute(`
   CREATE TABLE IF NOT EXISTS chat_agents (

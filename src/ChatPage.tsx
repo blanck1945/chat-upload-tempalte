@@ -10,9 +10,12 @@ import type { AuthUser } from './App'
 import { AgentsPanel } from './chat/AgentsPanel'
 import { ChatHeader } from './chat/ChatHeader'
 import { Composer } from './chat/Composer'
+import { RoomSwitcher } from './chat/RoomSwitcher'
 import { Timeline } from './chat/Timeline'
 import {
+  agentRoomId,
   ALLOWED_EXT,
+  DEFAULT_ROOM_ID,
   loadMine,
   MAX_ATTACHMENTS,
   MAX_FILE_BYTES,
@@ -22,6 +25,7 @@ import {
   uploadViaPresign,
   type ChatAttachment,
   type ChatMessage,
+  type ChatRoomOption,
   type PendingFile,
 } from './chat/lib'
 
@@ -56,6 +60,8 @@ export function ChatPage({
     () => document.visibilityState === 'hidden',
   )
   const [agentsOpen, setAgentsOpen] = useState(false)
+  const [roomId, setRoomId] = useState<string>(DEFAULT_ROOM_ID)
+  const [agentRooms, setAgentRooms] = useState<ChatRoomOption[]>([])
 
   const newestAtRef = useRef<string>('')
   const knownRef = useRef<Set<string>>(new Set())
@@ -107,12 +113,85 @@ export function ChatPage({
     [trackNewMessages],
   )
 
+  const loadAgentRooms = useCallback(async () => {
+    try {
+      const res = await fetch('/api/agents', { credentials: 'include' })
+      const data = (await res.json()) as {
+        ok?: boolean
+        agents?: Array<{ id: string; name: string }>
+      }
+      if (res.ok && data.ok && data.agents) {
+        setAgentRooms(
+          data.agents.map((a) => ({
+            id: agentRoomId(a.id),
+            label: `@${a.name}`,
+          })),
+        )
+      }
+    } catch {
+      /* El selector de chats se queda con "General" solamente. */
+    }
+  }, [])
+
+  useEffect(() => {
+    void loadAgentRooms()
+  }, [loadAgentRooms])
+
+  // Desde Integraciones → "Abrir chat"
+  useEffect(() => {
+    if (!agentRooms.length) return
+    let pending: string | null = null
+    try {
+      pending = sessionStorage.getItem('bridge:pendingRoomAgentId')
+      if (pending) sessionStorage.removeItem('bridge:pendingRoomAgentId')
+    } catch {
+      pending = null
+    }
+    if (!pending) return
+    const target = agentRoomId(pending)
+    if (agentRooms.some((r) => r.id === target)) {
+      knownRef.current = new Set()
+      firstLoadMarked.current = false
+      newestAtRef.current = ''
+      stickToBottomRef.current = true
+      setAnimateIds(new Set())
+      setMessages([])
+      setHasMore(false)
+      setRoomId(target)
+    }
+  }, [agentRooms])
+
+  const roomOptions: ChatRoomOption[] = [
+    { id: DEFAULT_ROOM_ID, label: 'General' },
+    ...agentRooms,
+  ]
+  const roomLabel =
+    roomOptions.find((r) => r.id === roomId)?.label ?? roomId
+
+  const switchRoom = useCallback(
+    (nextRoom: string) => {
+      if (nextRoom === roomId) return
+      knownRef.current = new Set()
+      firstLoadMarked.current = false
+      newestAtRef.current = ''
+      stickToBottomRef.current = true
+      setAnimateIds(new Set())
+      setMessages([])
+      setHasMore(false)
+      setError('')
+      setToast('')
+      setRoomId(nextRoom)
+    },
+    [roomId],
+  )
+
   const loadLatest = useCallback(async (silent = false) => {
     if (!silent) setLoading(true)
     try {
-      const res = await fetch(`/api/chat?limit=${PAGE_SIZE}`, {
-        credentials: 'include',
-      })
+      const res = await fetch(
+        `/api/chat?limit=${PAGE_SIZE}&room=${encodeURIComponent(roomId)}`,
+        { credentials: 'include' },
+      )
       const data = (await res.json()) as {
         ok?: boolean
         messages?: ChatMessage[]
@@ -138,7 +217,7 @@ export function ChatPage({
     } finally {
       if (!silent) setLoading(false)
     }
-  }, [markKnown])
+  }, [markKnown, roomId])
 
   const loadOlder = useCallback(async () => {
     const oldest = messages[messages.length - 1]
@@ -149,6 +228,7 @@ export function ChatPage({
       const qs = new URLSearchParams({
         limit: String(PAGE_SIZE),
         before: oldest.createdAt,
+        room: roomId,
       })
       const res = await fetch(`/api/chat?${qs}`, { credentials: 'include' })
       const data = (await res.json()) as {
@@ -173,7 +253,7 @@ export function ChatPage({
     } finally {
       setLoadingOlder(false)
     }
-  }, [hasMore, loadingOlder, messages, markKnown])
+  }, [hasMore, loadingOlder, messages, markKnown, roomId])
 
   useEffect(() => {
     void loadLatest()
@@ -195,7 +275,7 @@ export function ChatPage({
       const after =
         newestAtRef.current || new Date(Date.now() - 60_000).toISOString()
       es = new EventSource(
-        `/api/chat-stream?after=${encodeURIComponent(after)}`,
+        `/api/chat-stream?after=${encodeURIComponent(after)}&room=${encodeURIComponent(roomId)}`,
       )
       es.addEventListener('ready', () => setLive(true))
       es.addEventListener('messages', (ev) => {
@@ -227,7 +307,7 @@ export function ChatPage({
       if (retryTimer) clearTimeout(retryTimer)
       es?.close()
     }
-  }, [mergeMessages])
+  }, [mergeMessages, roomId])
 
   useEffect(() => {
     if (!toast) return
@@ -301,6 +381,7 @@ export function ChatPage({
           author: userEmail,
           body: mensaje,
           attachments,
+          room: roomId,
         }),
       })
       const data = (await res.json()) as {
@@ -393,12 +474,24 @@ export function ChatPage({
         live={live}
         userEmail={userEmail}
         username={user.username}
+        roomLabel={roomLabel}
         onLogout={onLogout}
         onOpenAgents={() => setAgentsOpen(true)}
         onOpenIntegrations={onOpenIntegrations}
         onUsernameSaved={(username) => onUserChange({ ...user, username })}
       />
-      <AgentsPanel open={agentsOpen} onClose={() => setAgentsOpen(false)} />
+      <RoomSwitcher
+        rooms={roomOptions}
+        activeRoomId={roomId}
+        onSelect={switchRoom}
+      />
+      <AgentsPanel
+        open={agentsOpen}
+        onClose={() => {
+          setAgentsOpen(false)
+          void loadAgentRooms()
+        }}
+      />
       <Timeline
         messages={messages}
         mineIds={mineIds}

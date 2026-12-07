@@ -13,6 +13,7 @@ import {
   listChatMessages,
   MAX_AUTHOR_LEN,
   MAX_BODY_LEN,
+  normalizeRoomId,
   type ChatAttachment,
 } from '../lib/turso.js'
 
@@ -22,14 +23,16 @@ type PostBody = {
   nombre?: string
   mensaje?: string
   attachments?: ChatAttachment[]
+  room?: string
 }
 
 async function scheduleAgentDispatch(
   message: Awaited<ReturnType<typeof insertChatMessage>>,
+  roomId: string,
 ): Promise<void> {
   const work = Promise.allSettled([
-    dispatchAgentWebhooks(message),
-    dispatchHostedAgents(message),
+    dispatchAgentWebhooks(message, roomId),
+    dispatchHostedAgents(message, roomId),
   ])
   try {
     const { waitUntil } = await import('@vercel/functions')
@@ -59,13 +62,27 @@ export default async function handler(
       const limit = Number.isFinite(rawLimit) ? rawLimit : DEFAULT_CHAT_LIMIT
       const before =
         typeof req.query.before === 'string' ? req.query.before : undefined
-      const { messages, hasMore } = await listChatMessages({ limit, before })
-      res.status(200).json({ ok: true, messages, hasMore })
+      const roomId = normalizeRoomId(req.query.room)
+      if (roomId === null) {
+        res.status(400).json({ ok: false, error: 'room inválido' })
+        return
+      }
+      const { messages, hasMore } = await listChatMessages({
+        limit,
+        before,
+        roomId,
+      })
+      res.status(200).json({ ok: true, messages, hasMore, room: roomId })
       return
     }
 
     if (req.method === 'POST') {
       const payload = (req.body ?? {}) as PostBody
+      const roomId = normalizeRoomId(payload.room)
+      if (roomId === null) {
+        res.status(400).json({ ok: false, error: 'room inválido' })
+        return
+      }
       const chatUser = await findUserByEmail(session.email)
       const displayAuthor =
         chatUser?.username != null ? `@${chatUser.username}` : session.email
@@ -94,9 +111,10 @@ export default async function handler(
         attachments,
         authorType: 'human',
         authorId: session.id,
+        roomId,
       })
 
-      void scheduleAgentDispatch(message)
+      void scheduleAgentDispatch(message, roomId)
 
       res.status(201).json({ ok: true, message })
       return

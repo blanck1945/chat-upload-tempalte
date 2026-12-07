@@ -18,7 +18,7 @@ type AgentRow = {
 type Props = {
   user: AuthUser
   onLogout: () => void
-  onGoChat: () => void
+  onGoChat: (agentId?: string) => void
 }
 
 function purposeLabel(a: AgentRow): string {
@@ -289,13 +289,22 @@ export function IntegrationsPage({ user, onLogout, onGoChat }: Props) {
             <>
               <div className="integ-detail-head">
                 <h2>@{selected.name}</h2>
-                <button
-                  type="button"
-                  className="btn-ghost"
-                  onClick={() => void toggleEnabled(selected)}
-                >
-                  {selected.enabled ? 'Pausar' : 'Activar'}
-                </button>
+                <div className="integ-detail-actions">
+                  <button
+                    type="button"
+                    className="integ-primary"
+                    onClick={() => onGoChat(selected.id)}
+                  >
+                    Abrir chat
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-ghost"
+                    onClick={() => void toggleEnabled(selected)}
+                  >
+                    {selected.enabled ? 'Pausar' : 'Activar'}
+                  </button>
+                </div>
               </div>
               <p className="integ-muted">{statusLabel(selected)}</p>
               <label className="integ-field">

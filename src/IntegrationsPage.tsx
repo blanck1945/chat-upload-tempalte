@@ -202,7 +202,7 @@ export function IntegrationsPage({ user, onLogout, onGoChat }: Props) {
           <span className="integ-user">
             {user.username ? `@${user.username}` : user.email}
           </span>
-          <button type="button" className="btn-ghost" onClick={onGoChat}>
+          <button type="button" className="btn-ghost" onClick={() => onGoChat()}>
             Ir al chat
           </button>
           <button type="button" className="btn-ghost" onClick={onLogout}>

@@ -47,6 +47,28 @@ export type WidgetSite = {
   ctaLabel: string
   createdAt: string
   revokedAt: string | null
+  publicSlug: string | null
+  /** Full canal_wk_… for pretty /p/:slug landings only; never list in public JSON. */
+  publicSiteKey: string | null
+}
+
+const PUBLIC_SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/
+
+export function normalizePublicSlug(raw: unknown): string | null {
+  const s = String(raw ?? '')
+    .trim()
+    .toLowerCase()
+  if (!s || !PUBLIC_SLUG_RE.test(s)) return null
+  return s
+}
+
+function escapeHtml(s: string): string {
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
 }
 
 export type WidgetMessage = {
@@ -108,6 +130,14 @@ function mapSiteRow(row: Record<string, unknown>): WidgetSite {
     ctaLabel: String(row.cta_label ?? 'Abrir en Bridge'),
     createdAt: String(row.created_at),
     revokedAt: row.revoked_at == null ? null : String(row.revoked_at),
+    publicSlug:
+      row.public_slug == null || String(row.public_slug).trim() === ''
+        ? null
+        : String(row.public_slug),
+    publicSiteKey:
+      row.public_site_key == null || String(row.public_site_key).trim() === ''
+        ? null
+        : String(row.public_site_key),
   }
 }
 
@@ -310,6 +340,8 @@ export async function createWidgetSite(input: {
   /** Omit → default Bridge URL; `""` or `null` → no CTA. */
   ctaUrl?: string | null
   ctaLabel?: string
+  /** Optional pretty share slug → /p/:slug */
+  publicSlug?: string | null
 }): Promise<{ site: WidgetSite; siteKey: string } | null> {
   const agent = await getAgentForOwner(input.agentId, input.ownerUserId)
   if (!agent) return null
@@ -322,6 +354,7 @@ export async function createWidgetSite(input: {
   const origins = input.allowedOrigins.map((o) => o.trim()).filter(Boolean).slice(0, 32)
   const ctaUrl = sanitizeCtaUrl(input.ctaUrl).slice(0, 500)
   const ctaLabel = (input.ctaLabel?.trim() || 'Abrir en Bridge').slice(0, 80)
+  const publicSlug = normalizePublicSlug(input.publicSlug)
 
   const db = getTurso()
   await ensureAgentsSchema(db)
@@ -329,8 +362,9 @@ export async function createWidgetSite(input: {
     sql: `
       INSERT INTO chat_widget_sites (
         id, agent_id, owner_user_id, name, secret_hash,
-        allowed_origins, cta_url, cta_label, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        allowed_origins, cta_url, cta_label, created_at,
+        public_slug, public_site_key
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `,
     args: [
       siteId,
@@ -342,6 +376,8 @@ export async function createWidgetSite(input: {
       ctaUrl,
       ctaLabel,
       now,
+      publicSlug,
+      siteKey,
     ],
   })
 
@@ -356,9 +392,163 @@ export async function createWidgetSite(input: {
     cta_label: ctaLabel,
     created_at: now,
     revoked_at: null,
+    public_slug: publicSlug,
+    public_site_key: siteKey,
   })
 
   return { site, siteKey }
+}
+
+export type PublicLanding = {
+  slug: string
+  siteName: string
+  agentName: string
+  agentDescription: string
+  siteKey: string
+  ctaLabel: string
+}
+
+/** Pretty share page /p/:slug — requires public_slug + public_site_key. */
+export async function getPublicLandingBySlug(
+  slugRaw: unknown,
+): Promise<PublicLanding | null> {
+  const slug = normalizePublicSlug(slugRaw)
+  if (!slug) return null
+  const db = getTurso()
+  await ensureAgentsSchema(db)
+  const r = await db.execute({
+    sql: `
+      SELECT s.*, a.name AS agent_name, a.description AS agent_description
+      FROM chat_widget_sites s
+      JOIN chat_agents a ON a.id = s.agent_id
+      WHERE s.public_slug = ?
+        AND s.revoked_at IS NULL
+        AND s.public_site_key IS NOT NULL
+        AND s.public_site_key != ''
+        AND a.enabled = 1
+      LIMIT 1
+    `,
+    args: [slug],
+  })
+  const row = r.rows[0] as Record<string, unknown> | undefined
+  if (!row) return null
+  const siteKey = String(row.public_site_key ?? '')
+  if (!SITE_KEY_PARSE.test(siteKey)) return null
+  return {
+    slug,
+    siteName: String(row.name ?? 'Chat'),
+    agentName: String(row.agent_name ?? ''),
+    agentDescription: String(row.agent_description ?? ''),
+    siteKey,
+    ctaLabel: String(row.cta_label ?? 'Consultar'),
+  }
+}
+
+export function renderPublicLandingHtml(landing: PublicLanding): string {
+  const title = escapeHtml(
+    landing.agentDescription.trim()
+      ? `${landing.agentName} · ${landing.siteName}`
+      : landing.agentName || landing.siteName,
+  )
+  const desc = escapeHtml(
+    landing.agentDescription.trim() ||
+      `Consultá por chat sobre ${landing.agentName || landing.siteName}.`,
+  )
+  const url = escapeHtml(`${DEFAULT_WIDGET_CTA_URL}/p/${landing.slug}`)
+  const keyAttr = escapeHtml(landing.siteKey)
+  const agent = escapeHtml(landing.agentName || 'Bridge')
+  return `<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>${title}</title>
+  <meta name="description" content="${desc}" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="${title}" />
+  <meta property="og:description" content="${desc}" />
+  <meta property="og:url" content="${url}" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="${title}" />
+  <meta name="twitter:description" content="${desc}" />
+  <meta name="theme-color" content="#0b1416" />
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100dvh;
+      font-family: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+      color: #e7efea; background:
+        radial-gradient(90% 60% at 50% -10%, #1a3a40 0%, transparent 55%), #0b1416;
+    }
+    .wrap { max-width: 28rem; margin: 0 auto; padding: 1.25rem 1rem 6rem; }
+    .eyebrow { margin: 0; font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: #c8f25a; }
+    h1 { margin: 0.35rem 0 0.5rem; font-size: clamp(1.45rem, 5vw, 1.85rem); line-height: 1.2; font-weight: 650; }
+    .lead { margin: 0; color: #9db3af; line-height: 1.45; font-size: 0.95rem; }
+    .hint { margin: 1rem 0 0; font-size: 0.78rem; color: #5d7672; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <p class="eyebrow">Bridge</p>
+    <h1>${agent}</h1>
+    <p class="lead">${desc}</p>
+    <p class="hint">Abrí el chat con el botón. Cada persona tiene su propia conversación.</p>
+  </main>
+  <script
+    src="${DEFAULT_WIDGET_CTA_URL}/bridge-widget.js"
+    data-site-key="${keyAttr}"
+    data-api-base="${DEFAULT_WIDGET_CTA_URL}"
+    data-launcher="1"
+    data-theme="dark"
+    async
+  ></script>
+</body>
+</html>`
+}
+
+/** Enable / update pretty /p/:slug for an existing site (owner). */
+export async function setWidgetPublicShare(input: {
+  siteId: string
+  agentId: string
+  ownerUserId: string
+  publicSlug: string
+  /** Required if public_site_key was never stored (sites created before this feature). */
+  publicSiteKey?: string
+}): Promise<WidgetSite | null> {
+  const agent = await getAgentForOwner(input.agentId, input.ownerUserId)
+  if (!agent) return null
+  const slug = normalizePublicSlug(input.publicSlug)
+  if (!slug) return null
+  const db = getTurso()
+  await ensureAgentsSchema(db)
+  const existing = await db.execute({
+    sql: `
+      SELECT * FROM chat_widget_sites
+      WHERE id = ? AND agent_id = ? AND owner_user_id = ? AND revoked_at IS NULL
+      LIMIT 1
+    `,
+    args: [input.siteId, input.agentId, input.ownerUserId],
+  })
+  const row = existing.rows[0] as Record<string, unknown> | undefined
+  if (!row) return null
+  const key =
+    (input.publicSiteKey && SITE_KEY_PARSE.test(input.publicSiteKey)
+      ? input.publicSiteKey
+      : null) ||
+    (row.public_site_key && SITE_KEY_PARSE.test(String(row.public_site_key))
+      ? String(row.public_site_key)
+      : null)
+  if (!key) return null
+  await db.execute({
+    sql: `
+      UPDATE chat_widget_sites
+      SET public_slug = ?, public_site_key = ?
+      WHERE id = ? AND agent_id = ? AND owner_user_id = ?
+    `,
+    args: [slug, key, input.siteId, input.agentId, input.ownerUserId],
+  })
+  return mapSiteRow({ ...row, public_slug: slug, public_site_key: key })
 }
 
 export async function revokeWidgetSite(

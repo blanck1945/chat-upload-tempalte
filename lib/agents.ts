@@ -291,6 +291,18 @@ export async function ensureAgentsSchema(
         CREATE INDEX IF NOT EXISTS idx_chat_widget_sites_agent
         ON chat_widget_sites (agent_id)
       `)
+      await tryAlterAgentColumn(
+        db,
+        `ALTER TABLE chat_widget_sites ADD COLUMN public_slug TEXT`,
+      )
+      await tryAlterAgentColumn(
+        db,
+        `ALTER TABLE chat_widget_sites ADD COLUMN public_site_key TEXT`,
+      )
+      await db.execute(`
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_chat_widget_sites_public_slug
+        ON chat_widget_sites (public_slug)
+      `)
       await db.execute(`
         CREATE TABLE IF NOT EXISTS chat_widget_messages (
           id TEXT PRIMARY KEY,

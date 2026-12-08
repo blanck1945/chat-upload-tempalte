@@ -20,9 +20,11 @@ import {
 import { GLOBAL_AGENT_WRITES_PER_MIN as GLOBAL_CAP } from '../lib/agents.js'
 import {
   claimWidgetThread,
+  getPublicLandingBySlug,
   listClaimedWidgetThreads,
   listWidgetMessages,
   publicWidgetMessage,
+  renderPublicLandingHtml,
   requireWidgetSite,
   sanitizeCtaUrl,
 } from '../lib/widget.js'
@@ -117,6 +119,25 @@ export default async function handler(
           ctaUrl,
           ctaLabel: auth.site.ctaLabel,
         })
+        return
+      }
+
+      // Pretty share page for IG / WhatsApp — HTML with OG tags. No auth.
+      if (widgetSub === 'landing' && req.method === 'GET') {
+        const slug =
+          typeof req.query.slug === 'string' ? req.query.slug : segs[2]
+        const landing = await getPublicLandingBySlug(slug)
+        if (!landing) {
+          res.status(404).setHeader('Content-Type', 'text/html; charset=utf-8')
+          res.end(
+            '<!DOCTYPE html><html lang="es"><meta charset="utf-8"><title>No encontrado</title><body style="font-family:system-ui;background:#0b1416;color:#ccc;padding:2rem">Este link no existe o el chat público está desactivado.</body></html>',
+          )
+          return
+        }
+        res.status(200)
+        res.setHeader('Content-Type', 'text/html; charset=utf-8')
+        res.setHeader('Cache-Control', 'public, max-age=60')
+        res.end(renderPublicLandingHtml(landing))
         return
       }
 

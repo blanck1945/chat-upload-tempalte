@@ -7,6 +7,10 @@
       "source": "/api/v1/:path*",
       "destination": "/api/v1?path=:path*"
     },
+    {
+      "source": "/p/:slug",
+      "destination": "/api/v1?path=widget/landing&slug=:slug"
+    },
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ]
 }

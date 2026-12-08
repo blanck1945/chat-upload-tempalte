@@ -329,6 +329,9 @@ export function publicWidgetSiteShape(site: WidgetSite) {
     ctaUrl: site.ctaUrl,
     ctaLabel: site.ctaLabel,
     createdAt: site.createdAt,
+    publicSlug: site.publicSlug,
+    /** Canonical multi-tenant share URL path — unique per site, not vanity. */
+    publicPath: `/p/${site.id}`,
   }
 }
 
@@ -399,8 +402,12 @@ export async function createWidgetSite(input: {
   return { site, siteKey }
 }
 
+/** Matches createWidgetSite ids (base64url slice 12). */
+const SITE_ID_RE = /^[A-Za-z0-9_-]{12}$/
+
 export type PublicLanding = {
-  slug: string
+  /** Canonical path token = site id (multi-tenant safe). */
+  pathToken: string
   siteName: string
   agentName: string
   agentDescription: string
@@ -408,40 +415,63 @@ export type PublicLanding = {
   ctaLabel: string
 }
 
-/** Pretty share page /p/:slug — requires public_slug + public_site_key. */
-export async function getPublicLandingBySlug(
-  slugRaw: unknown,
-): Promise<PublicLanding | null> {
-  const slug = normalizePublicSlug(slugRaw)
-  if (!slug) return null
-  const db = getTurso()
-  await ensureAgentsSchema(db)
-  const r = await db.execute({
-    sql: `
-      SELECT s.*, a.name AS agent_name, a.description AS agent_description
-      FROM chat_widget_sites s
-      JOIN chat_agents a ON a.id = s.agent_id
-      WHERE s.public_slug = ?
-        AND s.revoked_at IS NULL
-        AND s.public_site_key IS NOT NULL
-        AND s.public_site_key != ''
-        AND a.enabled = 1
-      LIMIT 1
-    `,
-    args: [slug],
-  })
-  const row = r.rows[0] as Record<string, unknown> | undefined
-  if (!row) return null
+function landingFromRow(row: Record<string, unknown>): PublicLanding | null {
   const siteKey = String(row.public_site_key ?? '')
   if (!SITE_KEY_PARSE.test(siteKey)) return null
+  const id = String(row.id ?? '')
+  if (!SITE_ID_RE.test(id)) return null
   return {
-    slug,
+    pathToken: id,
     siteName: String(row.name ?? 'Chat'),
     agentName: String(row.agent_name ?? ''),
     agentDescription: String(row.agent_description ?? ''),
     siteKey,
     ctaLabel: String(row.cta_label ?? 'Consultar'),
   }
+}
+
+/**
+ * Public share page /p/:token — token is siteId (canonical) or vanity slug
+ * (optional, unique per owner). Requires public_site_key; slug not required.
+ */
+export async function getPublicLandingBySlug(
+  tokenRaw: unknown,
+): Promise<PublicLanding | null> {
+  const token = String(tokenRaw ?? '').trim()
+  if (!token) return null
+  const db = getTurso()
+  await ensureAgentsSchema(db)
+
+  const select = `
+      SELECT s.*, a.name AS agent_name, a.description AS agent_description
+      FROM chat_widget_sites s
+      JOIN chat_agents a ON a.id = s.agent_id
+      WHERE s.revoked_at IS NULL
+        AND s.public_site_key IS NOT NULL
+        AND s.public_site_key != ''
+        AND a.enabled = 1
+  `
+
+  if (SITE_ID_RE.test(token)) {
+    const byId = await db.execute({
+      sql: `${select} AND s.id = ? LIMIT 1`,
+      args: [token],
+    })
+    const row = byId.rows[0] as Record<string, unknown> | undefined
+    if (row) return landingFromRow(row)
+  }
+
+  const slug = normalizePublicSlug(token)
+  if (!slug) return null
+  // Vanity: if several owners reuse the same slug, prefer the oldest active
+  // site — UI still advertises /p/{siteId} as the share link.
+  const bySlug = await db.execute({
+    sql: `${select} AND s.public_slug = ? ORDER BY s.created_at ASC LIMIT 1`,
+    args: [slug],
+  })
+  const slugRow = bySlug.rows[0] as Record<string, unknown> | undefined
+  if (!slugRow) return null
+  return landingFromRow(slugRow)
 }
 
 export function renderPublicLandingHtml(landing: PublicLanding): string {
@@ -454,12 +484,11 @@ export function renderPublicLandingHtml(landing: PublicLanding): string {
     landing.agentDescription.trim() ||
       `Consultá por chat sobre ${landing.agentName || landing.siteName}.`,
   )
-  const url = escapeHtml(`${DEFAULT_WIDGET_CTA_URL}/p/${landing.slug}`)
+  const url = escapeHtml(`${DEFAULT_WIDGET_CTA_URL}/p/${landing.pathToken}`)
   const keyJson = JSON.stringify(landing.siteKey)
   const baseJson = JSON.stringify(DEFAULT_WIDGET_CTA_URL)
   // Full-page Bridge chat (same UX as widget.html) + OG for IG/WhatsApp.
-  // Site key stays in the page script, not in the shareable path; #chat=
-  // still scopes each visitor conversation.
+  // Canonical share path is /p/{siteId}; #chat= scopes each visitor thread.
   return `<!DOCTYPE html>
 <html lang="es">
 <head>
@@ -562,6 +591,16 @@ export async function setWidgetPublicShare(input: {
       ? String(row.public_site_key)
       : null)
   if (!key) return null
+  // Per-owner uniqueness (index); reject before UPDATE to return a clean null.
+  const clash = await db.execute({
+    sql: `
+      SELECT id FROM chat_widget_sites
+      WHERE owner_user_id = ? AND public_slug = ? AND id != ? AND revoked_at IS NULL
+      LIMIT 1
+    `,
+    args: [input.ownerUserId, slug, input.siteId],
+  })
+  if (clash.rows[0]) return null
   await db.execute({
     sql: `
       UPDATE chat_widget_sites

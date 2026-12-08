@@ -5,9 +5,12 @@ type WidgetSiteRow = {
   id: string
   name: string
   keyPrefix: string
+  publicPath?: string
 }
 
 type ThreadRow = {
+  siteId: string
+  siteName: string
   threadId: string
   lastBody: string
   lastAt: string
@@ -29,20 +32,22 @@ type Props = {
 }
 
 /**
- * Owner-side "inbox" for a hosted agent's widget: one unique thread per
- * visitor, isolated from the agent's General/room timeline. Lists threads
- * for the agent's first widget site, then lets the owner open one to read
- * and reply as the agent.
+ * Owner-side inbox for hosted-agent widget chats. Multi-tenant: merges
+ * threads across *all* widget sites for this agent (each buyer = one
+ * thread; each listing/site has its own public /p/{siteId} link).
  */
 export function VisitorThreads({ agentId, refreshKey }: Props) {
   const [loadingSites, setLoadingSites] = useState(true)
-  const [site, setSite] = useState<WidgetSiteRow | null>(null)
+  const [sites, setSites] = useState<WidgetSiteRow[]>([])
   const [error, setError] = useState('')
 
   const [threads, setThreads] = useState<ThreadRow[]>([])
   const [loadingThreads, setLoadingThreads] = useState(false)
 
-  const [activeThread, setActiveThread] = useState<string | null>(null)
+  const [active, setActive] = useState<{
+    siteId: string
+    threadId: string
+  } | null>(null)
   const [messages, setMessages] = useState<WidgetMessageRow[]>([])
   const [loadingMessages, setLoadingMessages] = useState(false)
   const [reply, setReply] = useState('')
@@ -64,33 +69,54 @@ export function VisitorThreads({ agentId, refreshKey }: Props) {
       if (!res.ok || !data.ok) {
         throw new Error(data.error || 'No se pudieron cargar los sitios')
       }
-      setSite(data.sites?.[0] ?? null)
+      setSites(data.sites ?? [])
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
-      setSite(null)
+      setSites([])
     } finally {
       setLoadingSites(false)
     }
   }, [agentId])
 
   const loadThreads = useCallback(
-    async (siteId: string) => {
+    async (siteList: WidgetSiteRow[]) => {
+      if (siteList.length === 0) {
+        setThreads([])
+        return
+      }
       setLoadingThreads(true)
       setError('')
       try {
-        const res = await fetch(
-          `/api/agents?id=${encodeURIComponent(agentId)}&action=widget-threads&siteId=${encodeURIComponent(siteId)}`,
-          { credentials: 'include' },
+        const batches = await Promise.all(
+          siteList.map(async (site) => {
+            const res = await fetch(
+              `/api/agents?id=${encodeURIComponent(agentId)}&action=widget-threads&siteId=${encodeURIComponent(site.id)}`,
+              { credentials: 'include' },
+            )
+            const data = (await res.json()) as {
+              ok?: boolean
+              threads?: Array<{
+                threadId: string
+                lastBody: string
+                lastAt: string
+                messageCount: number
+              }>
+              error?: string
+            }
+            if (!res.ok || !data.ok) {
+              throw new Error(data.error || 'No se pudieron cargar los chats')
+            }
+            return (data.threads ?? []).map((t) => ({
+              ...t,
+              siteId: site.id,
+              siteName: site.name,
+            }))
+          }),
         )
-        const data = (await res.json()) as {
-          ok?: boolean
-          threads?: ThreadRow[]
-          error?: string
-        }
-        if (!res.ok || !data.ok) {
-          throw new Error(data.error || 'No se pudieron cargar los chats')
-        }
-        setThreads(data.threads ?? [])
+        const merged = batches.flat().sort((a, b) => {
+          return String(b.lastAt).localeCompare(String(a.lastAt))
+        })
+        setThreads(merged)
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e))
       } finally {
@@ -128,37 +154,37 @@ export function VisitorThreads({ agentId, refreshKey }: Props) {
   )
 
   useEffect(() => {
-    setActiveThread(null)
+    setActive(null)
     setMessages([])
     void loadSites()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agentId, refreshKey])
 
   useEffect(() => {
-    if (site) void loadThreads(site.id)
-  }, [site, loadThreads])
+    void loadThreads(sites)
+  }, [sites, loadThreads])
 
   useEffect(() => {
-    if (!site || !activeThread) return
-    void loadMessages(site.id, activeThread)
+    if (!active) return
+    void loadMessages(active.siteId, active.threadId)
     const t = window.setInterval(() => {
-      void loadMessages(site.id, activeThread, true)
+      void loadMessages(active.siteId, active.threadId, true)
     }, 5000)
     return () => window.clearInterval(t)
-  }, [site, activeThread, loadMessages])
+  }, [active, loadMessages])
 
   async function sendReply() {
     const body = reply.trim()
-    if (!site || !activeThread || !body || sending) return
+    if (!active || !body || sending) return
     setSending(true)
     try {
       const res = await fetch(
-        `/api/agents?id=${encodeURIComponent(agentId)}&action=widget-thread-messages&siteId=${encodeURIComponent(site.id)}`,
+        `/api/agents?id=${encodeURIComponent(agentId)}&action=widget-thread-messages&siteId=${encodeURIComponent(active.siteId)}`,
         {
           method: 'POST',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ threadId: activeThread, body }),
+          body: JSON.stringify({ threadId: active.threadId, body }),
         },
       )
       const data = (await res.json()) as { ok?: boolean; error?: string }
@@ -166,8 +192,8 @@ export function VisitorThreads({ agentId, refreshKey }: Props) {
         throw new Error(data.error || 'No se pudo enviar')
       }
       setReply('')
-      await loadMessages(site.id, activeThread)
-      await loadThreads(site.id)
+      await loadMessages(active.siteId, active.threadId)
+      await loadThreads(sites)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -179,32 +205,37 @@ export function VisitorThreads({ agentId, refreshKey }: Props) {
     return <p className="vt-muted">Cargando…</p>
   }
 
-  if (!site) {
+  if (sites.length === 0) {
     return (
       <div className="vt-empty">
         <p className="vt-muted">
           Creá un sitio Widget en Avanzado / Integraciones para chats
-          externos.
+          externos. Cada sitio tiene su link <code>/p/…</code> para compartir.
         </p>
         {error ? <p className="agents-error">{error}</p> : null}
       </div>
     )
   }
 
-  if (activeThread) {
-    const thread = threads.find((t) => t.threadId === activeThread)
+  if (active) {
+    const thread = threads.find(
+      (t) =>
+        t.threadId === active.threadId && t.siteId === active.siteId,
+    )
     return (
       <div className="vt-thread">
         <div className="vt-thread-head">
           <button
             type="button"
             className="btn-ghost"
-            onClick={() => setActiveThread(null)}
+            onClick={() => setActive(null)}
           >
             ← Visitantes
           </button>
           <span className="vt-thread-meta">
-            {thread ? `${thread.messageCount} mensajes` : ''}
+            {thread
+              ? `${thread.siteName} · ${thread.messageCount} mensajes`
+              : ''}
           </span>
         </div>
         {error ? <p className="agents-error">{error}</p> : null}
@@ -216,7 +247,9 @@ export function VisitorThreads({ agentId, refreshKey }: Props) {
               className={`vt-msg vt-msg--${m.authorType === 'agent' ? 'agent' : 'visitor'}`}
             >
               <div className="vt-msg-head">
-                <strong>{m.authorType === 'agent' ? m.author : 'Visitante'}</strong>
+                <strong>
+                  {m.authorType === 'agent' ? m.author : 'Visitante'}
+                </strong>
                 <span>{formatWhen(m.createdAt)}</span>
               </div>
               <div className="vt-msg-body">{m.body}</div>
@@ -251,18 +284,24 @@ export function VisitorThreads({ agentId, refreshKey }: Props) {
       {loadingThreads ? <p className="vt-muted">Cargando…</p> : null}
       {!loadingThreads && threads.length === 0 ? (
         <p className="vt-muted">
-          Todavía no hay chats de visitantes en <code>{site.name}</code>.
+          Todavía no hay chats de visitantes. Compartí el link público de
+          cada sitio; cada persona abre su propia conversación.
         </p>
       ) : null}
       <ul className="vt-thread-list">
         {threads.map((t) => (
-          <li key={t.threadId}>
+          <li key={`${t.siteId}:${t.threadId}`}>
             <button
               type="button"
               className="vt-thread-item"
-              onClick={() => setActiveThread(t.threadId)}
+              onClick={() =>
+                setActive({ siteId: t.siteId, threadId: t.threadId })
+              }
             >
-              <span className="vt-thread-item-body">{t.lastBody || '…'}</span>
+              <span className="vt-thread-item-body">
+                <span className="vt-muted">{t.siteName} · </span>
+                {t.lastBody || '…'}
+              </span>
               <span className="vt-thread-item-meta">
                 {formatWhen(t.lastAt)} · {t.messageCount} msj.
               </span>

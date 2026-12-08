@@ -299,9 +299,14 @@ export async function ensureAgentsSchema(
         db,
         `ALTER TABLE chat_widget_sites ADD COLUMN public_site_key TEXT`,
       )
+      // Vanity slug is optional and scoped per owner (multi-tenant). Canonical
+      // share URL is always /p/{siteId}. Global unique slug blocked product use.
+      await db.execute(
+        `DROP INDEX IF EXISTS idx_chat_widget_sites_public_slug`,
+      )
       await db.execute(`
-        CREATE UNIQUE INDEX IF NOT EXISTS idx_chat_widget_sites_public_slug
-        ON chat_widget_sites (public_slug)
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_chat_widget_sites_owner_public_slug
+        ON chat_widget_sites (owner_user_id, public_slug)
       `)
       await db.execute(`
         CREATE TABLE IF NOT EXISTS chat_widget_messages (

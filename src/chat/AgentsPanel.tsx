@@ -35,6 +35,8 @@ type WidgetSiteRow = {
   ctaUrl: string
   ctaLabel: string
   createdAt: string
+  publicSlug?: string | null
+  publicPath?: string
 }
 
 type Props = {
@@ -490,21 +492,37 @@ export function AgentsPanel({ open, onClose }: Props) {
               </div>
               {expandedWidget === a.id ? (
                 <ul className="agents-keys">
-                  {widgetSites.map((s) => (
-                    <li key={s.id}>
-                      <strong>{s.name}</strong> · <code>{s.keyPrefix}</code>
-                      {s.allowedOrigins.length
-                        ? ` · ${s.allowedOrigins.join(', ')}`
-                        : ' · (sin orígenes)'}
-                      <button
-                        type="button"
-                        className="btn-ghost-sm"
-                        onClick={() => void revokeWidgetSite(a.id, s.id)}
-                      >
-                        Revocar
-                      </button>
-                    </li>
-                  ))}
+                  {widgetSites.map((s) => {
+                    const publicUrl = `${base}${s.publicPath || `/p/${s.id}`}`
+                    return (
+                      <li key={s.id}>
+                        <strong>{s.name}</strong> · <code>{s.keyPrefix}</code>
+                        {s.allowedOrigins.length
+                          ? ` · ${s.allowedOrigins.join(', ')}`
+                          : ' · (sin orígenes)'}
+                        <div className="agents-muted" style={{ marginTop: 4 }}>
+                          Link público (IG / WhatsApp):{' '}
+                          <code>{publicUrl}</code>
+                          <button
+                            type="button"
+                            className="btn-ghost-sm"
+                            onClick={() =>
+                              void navigator.clipboard.writeText(publicUrl)
+                            }
+                          >
+                            Copiar link
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn-ghost-sm"
+                          onClick={() => void revokeWidgetSite(a.id, s.id)}
+                        >
+                          Revocar
+                        </button>
+                      </li>
+                    )
+                  })}
                 </ul>
               ) : null}
               <details className="agents-curl">
@@ -514,6 +532,10 @@ export function AgentsPanel({ open, onClose }: Props) {
   data-site-key="canal_wk_…"
   async
 ></script>`}</pre>
+                <p className="agents-muted">
+                  Cada sitio tiene su propio link <code>/p/&#123;siteId&#125;</code>.
+                  Varios compradores → varios chats; el dueño los ve en Visitantes.
+                </p>
                 <p className="agents-muted">
                   Iframe (key en fragmento, no en query):{' '}
                   <code>{`${base}/widget.html#key=canal_wk_…`}</code>

@@ -89,9 +89,9 @@
     return threadId(opts.key)
   }
 
-  // Pretty /p/:slug pages keep the site key out of the URL; only #chat= matters.
+  // Pretty /p/{siteId|vanity} pages keep the site key out of the URL; only #chat=.
   function isPrettyPublicPath() {
-    return /^\/p\/[A-Za-z0-9][A-Za-z0-9-]{1,62}$/.test(location.pathname || '')
+    return /^\/p\/[A-Za-z0-9_-]{2,64}$/.test(location.pathname || '')
   }
 
   // Keeps widget.html's `#key=…&chat=…` (or `/p/…#chat=…`) in sync when minting/switching

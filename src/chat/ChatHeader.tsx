@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from 'react'
-import { MAX_ATTACHMENTS, MAX_FILE_MB } from './lib'
 import { LogoutIcon } from './icons'
 
 type Props = {
@@ -79,19 +78,19 @@ export function ChatHeader({
   return (
     <header className="chat-header">
       <div className="chat-header-brand">
-        <h1 className="brand-title">Canal</h1>
-        <span className="brand-version">v{__APP_VERSION__}</span>
-        <p className="chat-header-room">{roomLabel}</p>
-        <p className="chat-header-sub">
-          png · jpg · mp4 · zip — hasta {MAX_ATTACHMENTS} archivos de{' '}
-          {MAX_FILE_MB} MB
-        </p>
-        <p className="live-status">
-          <span className={live ? 'signal-dot on' : 'signal-dot'} />
-          <span className="live-label">
-            {live ? 'en vivo' : 'reconectando…'}
-          </span>
-        </p>
+        <div className="chat-header-brand-row">
+          <h1 className="brand-title" title={`Canal v${__APP_VERSION__}`}>
+            Canal
+          </h1>
+          <span className="brand-version">v{__APP_VERSION__}</span>
+          <span className="chat-header-room">{roomLabel}</span>
+          <p className="live-status" title={live ? 'en vivo' : 'reconectando…'}>
+            <span className={live ? 'signal-dot on' : 'signal-dot'} />
+            <span className="live-label">
+              {live ? 'vivo' : '…'}
+            </span>
+          </p>
+        </div>
       </div>
       <div className="chat-header-user">
         {onOpenIntegrations ? (

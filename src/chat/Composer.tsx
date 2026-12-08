@@ -8,7 +8,7 @@ import {
   type KeyboardEvent,
   type SetStateAction,
 } from 'react'
-import { MAX_BODY_LEN, type PendingFile } from './lib'
+import { MAX_ATTACHMENTS, MAX_BODY_LEN, MAX_FILE_MB, type PendingFile } from './lib'
 import { PaperclipIcon, SendIcon } from './icons'
 
 type Props = {
@@ -155,6 +155,7 @@ export function Composer({
             type="button"
             className="btn-clip"
             aria-label="Adjuntar"
+            title={`png · jpg · mp4 · zip — hasta ${MAX_ATTACHMENTS} × ${MAX_FILE_MB} MB`}
             aria-expanded={attachOpen}
             aria-haspopup="menu"
             onClick={() => setAttachOpen((o) => !o)}

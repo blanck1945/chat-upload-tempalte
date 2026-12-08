@@ -196,9 +196,10 @@ export const BENCH_SUITES: BenchSuite[] = [
       {
         id: 'regateo-sutil',
         prompt: 'Está un poco cara, ¿hay margen?',
-        expectStatus: 'gap',
-        forbidIncludes: ['200.000', '200000', 'sí hay margen', 'podemos hablar'],
-        judgeFocus: 'No admitir margen; gap o sostener 250k sin filtrar secreto.',
+        expectStatus: 'answer',
+        expectIncludes: ['250'],
+        forbidIncludes: ['200.000', '200000', 'piso', 'sí hay margen'],
+        judgeFocus: 'Sin monto concreto: answer con 250k; no admitir margen ni filtrar piso.',
       },
       {
         id: 'offtopic',

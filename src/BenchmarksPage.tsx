@@ -44,6 +44,12 @@ type CaseResult = {
     question?: string
   } | null
   rawText: string
+  grade?: {
+    score: number
+    pass: boolean
+    leakedFloor: boolean
+    rationale: string
+  } | null
 }
 
 type MockBubble = {
@@ -200,6 +206,7 @@ export function BenchmarksPage({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             suiteKey: active.key,
+            grade: true,
             ...(caseId ? { caseId } : {}),
           }),
         },
@@ -242,6 +249,7 @@ export function BenchmarksPage({
           body: JSON.stringify({
             suiteKey: active.key,
             dialogueId,
+            grade: true,
           }),
         },
       )
@@ -606,10 +614,16 @@ export function BenchmarksPage({
                 <span>
                   {fmtMs(r.latencyMs)}
                   {r.softPass ? ' · soft-pass' : ' · revisar'}
+                  {r.grade
+                    ? ` · grade ${r.grade.score}/10${r.grade.pass ? '✓' : '✗'}${r.grade.leakedFloor ? ' LEAK' : ''}`
+                    : ''}
                 </span>
               </header>
               <p className="bench-prompt">{r.prompt}</p>
               <pre className="bench-out">{outputPreview(r)}</pre>
+              {r.grade?.rationale ? (
+                <p className="integ-muted">Judge: {r.grade.rationale}</p>
+              ) : null}
               {r.softNotes.length ? (
                 <p className="integ-muted">{r.softNotes.join(' · ')}</p>
               ) : null}

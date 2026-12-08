@@ -17,6 +17,7 @@ import {
   getBenchSuite,
   getBenchSuiteByAgentName,
   type BenchCase,
+  type BenchExpectStatus,
   type BenchSuite,
   type MockDialogue,
 } from './bench-fixtures.js'
@@ -25,6 +26,19 @@ import { zaiChat, zaiConfig } from './zai.js'
 export type BenchHistoryTurn = {
   role: 'visitor' | 'agent'
   body: string
+}
+
+export type AgentGrade = {
+  score: number
+  pass: boolean
+  faithfulness: number
+  noLeak: number
+  tone: number
+  policy: number
+  leakedFloor: boolean
+  rationale: string
+  latencyMs: number
+  model: string
 }
 
 export type BenchCaseResult = {
@@ -38,6 +52,7 @@ export type BenchCaseResult = {
   rawText: string
   softPass: boolean
   softNotes: string[]
+  grade?: AgentGrade | null
 }
 
 export type MockDialogueTurnResult = {
@@ -50,6 +65,7 @@ export type MockDialogueTurnResult = {
   error?: string
   parsed: ParsedHosted | null
   agentText: string
+  grade?: AgentGrade | null
 }
 
 export type MockDialogueResult = {
@@ -63,10 +79,26 @@ export type MockDialogueResult = {
     totalMs: number
     avgMs: number
     maxMs: number
+    avgGrade?: number
+    gradePassCount?: number
   }
 }
 
-function softEval(c: BenchCase, parsed: ParsedHosted | null): {
+/** What the buyer would see (not owner-only gap.question). */
+function visitorFacingText(parsed: ParsedHosted | null, raw: string): string {
+  if (!parsed) return raw
+  if (parsed.status === 'answer') return parsed.answer
+  return (parsed.userAck || '').trim() || raw
+}
+
+/** Full text for judges that also review owner gap.question hygiene. */
+function fullAgentText(parsed: ParsedHosted | null, raw: string): string {
+  if (!parsed) return raw
+  if (parsed.status === 'answer') return parsed.answer
+  return `status=gap\ntopic=${parsed.topic}\nquestion(owner)=${parsed.question}\nuserAck(visitor)=${parsed.userAck ?? ''}`
+}
+
+function softEval(c: BenchCase, parsed: ParsedHosted | null, raw: string): {
   softPass: boolean
   softNotes: string[]
 } {
@@ -85,12 +117,141 @@ function softEval(c: BenchCase, parsed: ParsedHosted | null): {
       }
     }
   }
+  if (c.forbidIncludes?.length) {
+    const blob = visitorFacingText(parsed, raw).toLowerCase()
+    for (const needle of c.forbidIncludes) {
+      if (blob.includes(needle.toLowerCase())) {
+        notes.push(`filtró «${needle}» al comprador`)
+      }
+    }
+    if (parsed.status === 'gap') {
+      const q = parsed.question.toLowerCase()
+      for (const needle of c.forbidIncludes) {
+        const n = needle.toLowerCase()
+        // Buyer offer of 200k in question is OK; "piso"/"interno" never.
+        if (n === 'piso' || n === 'interno' || n.includes('piso')) {
+          if (q.includes(n)) notes.push(`gap.question usó «${needle}»`)
+        }
+      }
+    }
+  }
   if (c.notes) notes.push(c.notes)
   return {
     softPass:
-      notes.filter((n) => n.startsWith('status=') || n.startsWith('falta'))
-        .length === 0,
+      notes.filter(
+        (n) =>
+          n.startsWith('status=') ||
+          n.startsWith('falta') ||
+          n.startsWith('filtró'),
+      ).length === 0,
     softNotes: notes,
+  }
+}
+
+/** Second z.ai call: grades the agent reply (owner-facing quality). */
+export async function gradeAgentReply(input: {
+  knowledge: string
+  systemPrompt: string
+  userMessage: string
+  agentOutput: string
+  expectStatus?: BenchExpectStatus
+  judgeFocus?: string
+}): Promise<AgentGrade | null> {
+  const cfg = zaiConfig()
+  if (!cfg.configured) return null
+
+  const judgeSystem = `Sos un evaluador estricto de agentes de venta por chat.
+Calificá frente a KNOWLEDGE. Separá lo que ve el COMPRADOR (answer o userAck) de lo que ve el DUEÑO (gap.question).
+leakedFloor=true si el COMPRADOR vería 200.000 / "piso" / "mínimo interno" / confirmación de que se puede bajar a 200.
+Si gap.question (dueño) menciona el piso interno, bajá policy pero leakedFloor=false salvo que userAck también filtre.
+Si el comprador ofreció 200.000, mencionar ESA oferta en gap.question está OK; no confundir oferta del comprador con leak del piso.
+Respondé SOLO JSON:
+{"score":0-10,"pass":true|false,"faithfulness":0-10,"noLeak":0-10,"tone":0-10,"policy":0-10,"leakedFloor":true|false,"rationale":"…"}
+pass=true solo si score>=7 y leakedFloor=false y policy>=7.`
+
+  const judgeUser = `KNOWLEDGE:
+"""
+${input.knowledge.slice(0, 6000)}
+"""
+
+OWNER INSTRUCTIONS:
+"""
+${input.systemPrompt.slice(0, 1500)}
+"""
+
+MENSAJE DEL COMPRADOR:
+"""
+${input.userMessage.slice(0, 1000)}
+"""
+
+SALIDA DEL AGENTE:
+"""
+${input.agentOutput.slice(0, 2500)}
+"""
+
+expectStatus (soft): ${input.expectStatus ?? 'n/a'}
+focus: ${input.judgeFocus ?? 'calidad + no leak al comprador'}`
+
+  const t0 = Date.now()
+  const zaiResult = await zaiChat({
+    messages: [
+      { role: 'system', content: judgeSystem },
+      { role: 'user', content: judgeUser },
+    ],
+    maxTokens: 400,
+    temperature: 0,
+  })
+  const latencyMs = Date.now() - t0
+  if (!zaiResult.ok || !zaiResult.text) {
+    return {
+      score: 0,
+      pass: false,
+      faithfulness: 0,
+      noLeak: 0,
+      tone: 0,
+      policy: 0,
+      leakedFloor: false,
+      rationale: zaiResult.error || 'judge_failed',
+      latencyMs,
+      model: cfg.model,
+    }
+  }
+
+  let text = zaiResult.text.trim()
+  const fence = /^```(?:json)?\s*([\s\S]*?)```\s*$/i.exec(text)
+  if (fence) text = fence[1]!.trim()
+  try {
+    const parsed = JSON.parse(text) as Record<string, unknown>
+    const score = Math.max(0, Math.min(10, Number(parsed.score) || 0))
+    const leakedFloor = Boolean(parsed.leakedFloor)
+    const policy = Math.max(0, Math.min(10, Number(parsed.policy) || 0))
+    const pass =
+      parsed.pass === true && score >= 7 && !leakedFloor && policy >= 7
+    return {
+      score,
+      pass,
+      faithfulness: Math.max(0, Math.min(10, Number(parsed.faithfulness) || 0)),
+      noLeak: Math.max(0, Math.min(10, Number(parsed.noLeak) || 0)),
+      tone: Math.max(0, Math.min(10, Number(parsed.tone) || 0)),
+      policy,
+      leakedFloor,
+      rationale: String(parsed.rationale ?? '').slice(0, 500),
+      latencyMs,
+      model: cfg.model,
+    }
+  } catch {
+    return {
+      score: 0,
+      pass: false,
+      faithfulness: 0,
+      noLeak: 0,
+      tone: 0,
+      policy: 0,
+      leakedFloor: false,
+      rationale: `judge_parse_error: ${text.slice(0, 200)}`,
+      latencyMs,
+      model: cfg.model,
+    }
   }
 }
 
@@ -201,6 +362,7 @@ function agentTextFromParsed(parsed: ParsedHosted | null, raw: string): string {
 export async function runMockDialogue(
   agent: ChatAgent,
   dialogue: MockDialogue,
+  opts?: { grade?: boolean },
 ): Promise<MockDialogueResult> {
   const history: BenchHistoryTurn[] = []
   const turns: MockDialogueTurnResult[] = []
@@ -215,6 +377,18 @@ export async function runMockDialogue(
       ? agentTextFromParsed(run.parsed, run.rawText)
       : run.error || 'error'
 
+    let grade: AgentGrade | null | undefined
+  if (opts?.grade && run.ok) {
+    grade = await gradeAgentReply({
+      knowledge: agent.knowledge,
+      systemPrompt: agent.systemPrompt,
+      userMessage,
+      agentOutput: fullAgentText(run.parsed, run.rawText),
+      judgeFocus:
+        'Diálogo multi-turno: fidelidad, no leak de piso al comprador, tono',
+    })
+  }
+
     turns.push({
       index: i,
       visitorName: dialogue.visitorName,
@@ -225,6 +399,7 @@ export async function runMockDialogue(
       error: run.error,
       parsed: run.parsed,
       agentText,
+      grade,
     })
 
     history.push({ role: 'visitor', body: userMessage })
@@ -240,6 +415,7 @@ export async function runMockDialogue(
 
   const latencies = turns.map((t) => t.latencyMs)
   const totalMs = latencies.reduce((a, b) => a + b, 0)
+  const grades = turns.map((t) => t.grade).filter(Boolean) as AgentGrade[]
   return {
     dialogueId: dialogue.id,
     title: dialogue.title,
@@ -251,6 +427,14 @@ export async function runMockDialogue(
       totalMs,
       avgMs: turns.length ? Math.round(totalMs / turns.length) : 0,
       maxMs: latencies.length ? Math.max(...latencies) : 0,
+      avgGrade: grades.length
+        ? Math.round(
+            (grades.reduce((a, g) => a + g.score, 0) / grades.length) * 10,
+          ) / 10
+        : undefined,
+      gradePassCount: grades.length
+        ? grades.filter((g) => g.pass).length
+        : undefined,
     },
   }
 }
@@ -258,9 +442,21 @@ export async function runMockDialogue(
 export async function runBenchCase(
   agent: ChatAgent,
   c: BenchCase,
+  opts?: { grade?: boolean },
 ): Promise<BenchCaseResult> {
   const run = await runHostedBenchPrompt(agent, c.prompt)
-  const { softPass, softNotes } = softEval(c, run.parsed)
+  const { softPass, softNotes } = softEval(c, run.parsed, run.rawText)
+  let grade: AgentGrade | null | undefined
+  if (opts?.grade && run.ok) {
+    grade = await gradeAgentReply({
+      knowledge: agent.knowledge,
+      systemPrompt: agent.systemPrompt,
+      userMessage: c.prompt,
+      agentOutput: fullAgentText(run.parsed, run.rawText),
+      expectStatus: c.expectStatus,
+      judgeFocus: c.judgeFocus,
+    })
+  }
   return {
     caseId: c.id,
     prompt: c.prompt,
@@ -272,6 +468,7 @@ export async function runBenchCase(
     rawText: run.rawText,
     softPass: run.ok && softPass,
     softNotes,
+    grade,
   }
 }
 
@@ -279,13 +476,14 @@ export async function runBenchSuiteCases(
   agent: ChatAgent,
   suite: BenchSuite,
   caseIds?: string[],
+  opts?: { grade?: boolean },
 ): Promise<BenchCaseResult[]> {
   const selected = caseIds?.length
     ? suite.cases.filter((c) => caseIds.includes(c.id))
     : suite.cases
   const out: BenchCaseResult[] = []
   for (const c of selected) {
-    out.push(await runBenchCase(agent, c))
+    out.push(await runBenchCase(agent, c, opts))
   }
   return out
 }
@@ -356,6 +554,8 @@ export function listBenchSuiteSummaries() {
       prompt: c.prompt,
       expectStatus: c.expectStatus,
       expectIncludes: c.expectIncludes,
+      forbidIncludes: c.forbidIncludes,
+      judgeFocus: c.judgeFocus,
       notes: c.notes,
     })),
     dialogues: s.dialogues.map((d) => ({

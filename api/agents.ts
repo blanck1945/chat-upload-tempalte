@@ -354,7 +354,10 @@ export default async function handler(
         dialogueId?: string
         history?: BenchHistoryTurn[]
         visitorName?: string
+        /** Second z.ai call: score quality / leak / policy. */
+        grade?: boolean
       }
+      const wantGrade = body.grade === true
       const suite =
         (body.suiteKey ? getBenchSuite(body.suiteKey) : null) ||
         getBenchSuiteByAgentName(agent.name)
@@ -375,7 +378,9 @@ export default async function handler(
           res.status(404).json({ ok: false, error: 'Diálogo mock no encontrado' })
           return
         }
-        const dialogueResult = await runMockDialogue(agent, dialogue)
+        const dialogueResult = await runMockDialogue(agent, dialogue, {
+          grade: wantGrade,
+        })
         res.status(200).json({
           ok: true,
           kind: 'dialogue',
@@ -421,9 +426,14 @@ export default async function handler(
         : Array.isArray(body.caseIds)
           ? body.caseIds.map(String)
           : undefined
-      const results = await runBenchSuiteCases(agent, suite, caseIds)
+      const results = await runBenchSuiteCases(agent, suite, caseIds, {
+        grade: wantGrade,
+      })
       const latencies = results.map((r) => r.latencyMs)
       const totalMs = latencies.reduce((a, b) => a + b, 0)
+      const grades = results
+        .map((r) => r.grade)
+        .filter((g): g is NonNullable<typeof g> => Boolean(g))
       res.status(200).json({
         ok: true,
         kind: 'suite',
@@ -437,6 +447,17 @@ export default async function handler(
           totalMs,
           avgMs: results.length ? Math.round(totalMs / results.length) : 0,
           maxMs: latencies.length ? Math.max(...latencies) : 0,
+          avgGrade: grades.length
+            ? Math.round(
+                (grades.reduce((a, g) => a + g.score, 0) / grades.length) * 10,
+              ) / 10
+            : undefined,
+          gradePassCount: grades.length
+            ? grades.filter((g) => g.pass).length
+            : undefined,
+          leakedFloorCount: grades.length
+            ? grades.filter((g) => g.leakedFloor).length
+            : undefined,
         },
         results,
       })

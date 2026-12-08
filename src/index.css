@@ -962,10 +962,17 @@ video.link-preview-media {
   color: color-mix(in srgb, var(--signal-ink) 55%, transparent);
 }
 
+.bubble-meta {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.35rem;
+  margin-top: 0.25rem;
+}
+
 .bubble-time {
   display: block;
   text-align: right;
-  margin-top: 0.25rem;
   font-family: var(--font-mono);
   font-size: 0.62rem;
   opacity: 0.7;
@@ -973,6 +980,31 @@ video.link-preview-media {
 
 .bubble.mine .bubble-time {
   color: color-mix(in srgb, var(--signal-ink) 75%, transparent);
+}
+
+.bubble-copy {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  opacity: 0.45;
+  cursor: pointer;
+  padding: 0.1rem;
+  line-height: 0;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  letter-spacing: 0.04em;
+}
+
+.bubble-copy:hover,
+.bubble-copy:focus-visible {
+  opacity: 1;
+  outline: none;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.bubble-copy.on {
+  opacity: 1;
 }
 
 .bubble--enter {

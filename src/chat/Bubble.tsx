@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import {
   displayAuthor,
   downloadAttachment,
@@ -11,8 +12,18 @@ import {
   type ChatAttachment,
   type ChatMessage,
 } from './lib'
-import { DownloadIcon, FileZipIcon } from './icons'
+import { CopyIcon, DownloadIcon, FileZipIcon } from './icons'
 import { extractUrls, LinkPreview, RichText } from './LinkPreview'
+
+function messageCopyText(m: ChatMessage): string {
+  const parts: string[] = []
+  const body = m.body.trim()
+  if (body) parts.push(body)
+  for (const a of m.attachments ?? []) {
+    if (a.url) parts.push(a.url)
+  }
+  return parts.join('\n')
+}
 
 export type BubbleGroupFlags = {
   first: boolean
@@ -127,6 +138,7 @@ export function Bubble({
   onEnterEnd,
   onMediaLoad,
 }: Props) {
+  const [copied, setCopied] = useState(false)
   const isAgent = m.authorType === 'agent'
   const name = isAgent ? m.author.trim() || 'Agente' : displayAuthor(m.author)
   const hue = hueFor(name)
@@ -136,6 +148,18 @@ export function Bubble({
   const files = atts.filter(
     (a) => !isImage(a.contentType, a.name) && !isVideo(a.contentType, a.name),
   )
+  const copyPayload = messageCopyText(m)
+
+  const onCopy = async () => {
+    if (!copyPayload) return
+    try {
+      await navigator.clipboard.writeText(copyPayload)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 1600)
+    } catch {
+      /* sin permiso de clipboard */
+    }
+  }
 
   const classes = [
     'bubble',
@@ -221,13 +245,26 @@ export function Bubble({
           />
         ))}
 
-        <time
-          className="bubble-time"
-          dateTime={m.createdAt}
-          title={formatWhen(m.createdAt)}
-        >
-          {formatTime(m.createdAt)}
-        </time>
+        <div className="bubble-meta">
+          {copyPayload ? (
+            <button
+              type="button"
+              className={`bubble-copy${copied ? ' on' : ''}`}
+              title={copied ? 'Copiado' : 'Copiar mensaje / links'}
+              aria-label={copied ? 'Copiado' : 'Copiar mensaje'}
+              onClick={() => void onCopy()}
+            >
+              {copied ? 'Listo' : <CopyIcon />}
+            </button>
+          ) : null}
+          <time
+            className="bubble-time"
+            dateTime={m.createdAt}
+            title={formatWhen(m.createdAt)}
+          >
+            {formatTime(m.createdAt)}
+          </time>
+        </div>
       </div>
     </div>
   )

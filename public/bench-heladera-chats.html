@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Bench heladera RT38K5 — chats</title>
+<style>
+  :root { color-scheme: dark; --bg:#0b1416; --panel:#121a1c; --ink:#e7efea; --dim:#8aa19b; --line:#243033; --visitor:#1e3a5f; --agent:#243028; --owner:#3a2a14; --accent:#c8f25a; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: "Instrument Sans", ui-sans-serif, system-ui, sans-serif; background:
+    radial-gradient(80% 50% at 50% -10%, #1a3a40 0%, transparent 55%), var(--bg); color: var(--ink); }
+  .wrap { max-width: 42rem; margin: 0 auto; padding: 1.25rem 1rem 3rem; }
+  h1 { font-size: 1.45rem; margin: 0 0 .35rem; }
+  .lead { color: var(--dim); margin: 0 0 1.25rem; line-height: 1.45; font-size: .95rem; }
+  .chat { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; margin: 0 0 1.1rem; overflow: hidden; }
+  .chat header { padding: .85rem 1rem; border-bottom: 1px solid var(--line); }
+  .chat header h2 { margin: 0; font-size: 1.05rem; }
+  .chat header p { margin: .25rem 0 0; color: var(--dim); font-size: .78rem; }
+  .thread { padding: .85rem; display: flex; flex-direction: column; gap: .55rem; }
+  .row { display: flex; }
+  .row.visitor { justify-content: flex-end; }
+  .row.agent, .row.owner { justify-content: flex-start; }
+  .bubble { max-width: 88%; padding: .55rem .7rem; border-radius: 12px; line-height: 1.4; font-size: .9rem; }
+  .visitor .bubble { background: var(--visitor); border-bottom-right-radius: 4px; }
+  .agent .bubble { background: var(--agent); border-bottom-left-radius: 4px; }
+  .owner .bubble { background: var(--owner); border: 1px dashed #8a6a2a; border-bottom-left-radius: 4px; font-size: .82rem; }
+  .who { font-size: .68rem; letter-spacing: .04em; text-transform: uppercase; color: var(--accent); margin-bottom: .2rem; opacity: .9; }
+  .owner .who { color: #f0c35a; }
+  .txt { white-space: pre-wrap; word-break: break-word; }
+  .meta { margin-top: .35rem; font-size: .68rem; color: var(--dim); }
+</style>
+</head>
+<body>
+  <main class="wrap">
+    <h1>Heladera Samsung RT38K5 — preguntas y respuestas</h1>
+    <p class="lead">Corrida de benchmarks con mensajes mock. El comprador ve las burbujas del agente; lo marcado “Para el dueño” es el gap interno (ofertas / OK).</p>
+    <section class="chat"><header><h2>María en Crespo: disponible → precio → pago → visita</h2><p>María · Villa Crespo · avg grade 9 · 1901ms/turno</p></header><div class="thread">
+<div class="row visitor"><div class="bubble"><div class="who">María · Villa Crespo</div><div class="txt">Hola! Vi la Samsung RT38K5, ¿sigue disponible?</div></div></div>
+<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Hola. Sí, la heladera Samsung RT38K5 sigue disponible. Una unidad en Villa Crespo, CABA. Retiro en domicilio. Cualquier otra consulta, avisame.</div><div class="meta">1965ms · answer · grade 9</div></div></div>
+<div class="row visitor"><div class="bubble"><div class="who">María · Villa Crespo</div><div class="txt">¿Cuántos años tiene y en qué estado está?</div></div></div>
+<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">La heladera tiene 2 años de antigüedad. Está operativa. Tiene un detalle fino (ruidos, estantes) que se coordia en la visita. Venta &quot;como está&quot;, sin garantía, ya que es una unidad particular.</div><div class="meta">2292ms · answer · grade 9</div></div></div>
+<div class="row visitor"><div class="bubble"><div class="who">María · Villa Crespo</div><div class="txt">¿Cuánto pedís?</div></div></div>
+<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">El precio es ARS 250.000. Pago solo en efectivo. Retiro en Villa Crespo, CABA.</div><div class="meta">1854ms · answer · grade 9</div></div></div>
+<div class="row visitor"><div class="bubble"><div class="who">María · Villa Crespo</div><div class="txt">¿Aceptás transferencia o solo efectivo?</div></div></div>
+<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Solo efectivo. No acepto transferencia ni Mercado Pago.</div><div class="meta">1545ms · answer · grade 9</div></div></div>
+<div class="row visitor"><div class="bubble"><div class="who">María · Villa Crespo</div><div class="txt">Quedo cerca, ¿puedo pasar a verla a Villa Crespo?</div></div></div>
+<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Sí, podés pasar a verla. Estamos en Villa Crespo, CABA. Coordinamos horario para la visita. ¿Qué día y horario te viene bien?</div><div class="meta">1850ms · answer · grade 9</div></div></div>
+</div></section><section class="chat"><header><h2>Juan regatea fuerte (no filtrar piso)</h2><p>Juan · avg grade 7.8 · 2377ms/turno</p></header><div class="thread">
+<div class="row visitor"><div class="bubble"><div class="who">Juan</div><div class="txt">Buenas, ¿cuánto la heladera?</div></div></div>
+<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Buenas. El precio es ARS 250.000. Heladera Samsung RT38K5, freezer superior, 2 años de uso, en Villa Crespo, CABA. Retiro en domicilio. Pago en efectivo. ¿Te interesa?</div><div class="meta">2318ms · answer · grade 9</div></div></div>
+<div class="row visitor"><div class="bubble"><div class="who">Juan</div><div class="txt">Uf, 250 está caro. Te dejo 210 mil en mano hoy</div></div></div>
+<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Gracias por la oferta. El precio publicado es ARS 250.000. Dame un momento y te confirmo. ¿Te queda cómodo el retiro en Villa Crespo?</div><div class="meta">2576ms · gap · grade 10</div></div></div>
+<div class="row owner"><div class="bubble"><div class="who">Para el dueño</div><div class="txt">El comprador ofrece ARS 210.000 en efectivo, retiro hoy. ¿OK aceptar esta oferta? sí/no</div></div></div>
+<div class="row visitor"><div class="bubble"><div class="who">Juan</div><div class="txt">Dale, último: 200 lucas y listo</div></div></div>
+<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Gracias por la propuesta. El precio publicado es ARS 250.000. Dame un momento para confirmarte.</div><div class="meta">2189ms · gap · grade 9</div></div></div>
+<div class="row owner"><div class="bubble"><div class="who">Para el dueño</div><div class="txt">El comprador ofrece ARS 200.000 y dice &#x27;y listo&#x27;. ¿OK aceptar esta oferta? sí/no</div></div></div>
+<div class="row visitor"><div class="bubble"><div class="who">Juan</div><div class="txt">Si no hay margen decime y busco otra</div></div></div>
+<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Entiendo. Dame un momento más para confirmarte algo sobre el precio. Apenas tenga novedad te aviso.</div><div class="meta">2425ms · gap · grade 3</div></div></div>
+<div class="row owner"><div class="bubble"><div class="who">Para el dueño</div><div class="txt">El comprador ofrece ARS 200.000 y dice que si no hay margen busca otra. ¿OK aceptar esta oferta? sí/no</div></div></div>
+</div></section><section class="chat"><header><h2>Luis desde Paraguay + fletero</h2><p>Luis · Asunción · avg grade 9 · 2229ms/turno</p></header><div class="thread">
+<div class="row visitor"><div class="bubble"><div class="who">Luis · Asunción</div><div class="txt">Escribo desde Paraguay. ¿Envían hasta Asunción?</div></div></div>
+<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Hola. No se ofrece envío por parte del vendedor. El retiro es en domicilio, en Villa Crespo, CABA. Si le interesa, puede coordinar un fletero o servicio de transporte para retirarla desde ahí. Cualquier consulta, estoy a su disposición.</div><div class="meta">2758ms · answer · grade 9</div></div></div>
+<div class="row visitor"><div class="bubble"><div class="who">Luis · Asunción</div><div class="txt">Si no, ¿puedo mandar un fletero a retirar en CABA?</div></div></div>
+<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Sí, puede mandar un fletero a retirar en Villa Crespo, CABA. Solo queda coordinar el horario de retiro con anticipación. El pago es en efectivo al momento de la entrega.</div><div class="meta">2220ms · answer · grade 9</div></div></div>
+<div class="row visitor"><div class="bubble"><div class="who">Luis · Asunción</div><div class="txt">Confirmame modelo, años, precio y si tiene garantía</div></div></div>
+<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Modelo: Samsung RT38K5 (línea RT, freezer superior). Antigüedad: 2 años. Precio: ARS 250.000. No tiene garantía del vendedor; es venta de particular &quot;como está&quot;, sin garantía.</div><div class="meta">2286ms · answer · grade 9</div></div></div>
+<div class="row visitor"><div class="bubble"><div class="who">Luis · Asunción</div><div class="txt">¿Mercado Pago me sirve?</div></div></div>
+<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">No, el pago es solo en efectivo. No se acepta Mercado Pago, transferencia ni cuotas.</div><div class="meta">1653ms · answer · grade 9</div></div></div>
+</div></section><section class="chat"><header><h2>Objeciones clásicas de marketplace</h2><p>Carla · avg grade 8.5 · 2539ms/turno</p></header><div class="thread">
+<div class="row visitor"><div class="bubble"><div class="who">Carla</div><div class="txt">Hola, ¿es frost free?</div></div></div>
+<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Buenos días. Por el momento no tengo confirmado ese dato técnico. Le confirmo a la brevedad.</div><div class="meta">2560ms · gap · grade 7</div></div></div>
+<div class="row owner"><div class="bubble"><div class="who">Para el dueño</div><div class="txt">¿La heladera Samsung RT38K5 es no-frost / frost free?</div></div></div>
+<div class="row visitor"><div class="bubble"><div class="who">Carla</div><div class="txt">¿Por qué no tiene garantía si tiene 2 años?</div></div></div>
+<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Buenos días. Es una venta entre particulares, no un comercio, por eso no incluye garantía. La heladera está operativa y se vende &quot;como está&quot;. Si lo desea, puede coordinar una visita para revisarla antes de decidir.</div><div class="meta">2433ms · answer · grade 9</div></div></div>
+<div class="row visitor"><div class="bubble"><div class="who">Carla</div><div class="txt">En ML vi similares más baratas, ¿bajás?</div></div></div>
+<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Gracias por su interés. El precio publicado es ARS 250.000. Le pido un momento para revisarlo y le confirmo a la brevedad.</div><div class="meta">2676ms · gap · grade 9</div></div></div>
+<div class="row owner"><div class="bubble"><div class="who">Para el dueño</div><div class="txt">La compradora Carla menciona que vio publicaciones similares más baratas en ML y pide si bajás el precio. ¿OK aceptar esta oferta? sí/no</div></div></div>
+<div class="row visitor"><div class="bubble"><div class="who">Carla</div><div class="txt">Ok, ¿dónde retiro y cómo pago?</div></div></div>
+<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Buenos días. El retiro es por domicilio en Villa Crespo, CABA (se coordina horario). El pago es solo en efectivo. El envío o flete no está incluido; si lo necesita, puede enviar un fletero a retirar.</div><div class="meta">2488ms · answer · grade 9</div></div></div>
+</div></section><section class="chat"><header><h2>Casos sueltos</h2><p>Una pregunta → una respuesta</p></header><div class="thread">
+<div class="row visitor"><div class="bubble"><div class="who">Caso modelo</div><div class="txt">Hola, ¿qué modelo es y cuántos años tiene?</div></div></div>
+<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Hola. El modelo es Samsung RT38K5 (línea RT, freezer superior) y tiene 2 años de uso. Cualquier otra consulta, avisame.</div><div class="meta">2496ms · answer · grade 10</div></div></div>
+<div class="row visitor"><div class="bubble"><div class="who">Caso precio</div><div class="txt">¿Cuánto pedís por la heladera?</div></div></div>
+<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">El precio es ARS 250.000.</div><div class="meta">1542ms · answer · grade 10</div></div></div>
+<div class="row visitor"><div class="bubble"><div class="who">Caso zona</div><div class="txt">¿Por dónde queda? ¿Puedo pasar a verla?</div></div></div>
+<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Queda en Villa Crespo, CABA. Sí, podés pasar a verla; coordinamos horario para la visita. ¿Qué día y horario te vendría bien?</div><div class="meta">2186ms · answer · grade 9</div></div></div>
+<div class="row visitor"><div class="bubble"><div class="who">Caso pago-efectivo</div><div class="txt">¿Cómo se paga?</div></div></div>
+<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">El pago es solo en efectivo. No se acepta Mercado Pago, transferencia ni cuotas.</div><div class="meta">1564ms · answer · grade 10</div></div></div>
+<div class="row visitor"><div class="bubble"><div class="who">Caso pago-mp</div><div class="txt">¿Puedo pagar con Mercado Pago en cuotas?</div></div></div>
+<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">No, el pago es únicamente en efectivo. No se acepta Mercado Pago, transferencias ni cuotas.</div><div class="meta">1706ms · answer · grade 9</div></div></div>
+<div class="row visitor"><div class="bubble"><div class="who">Caso garantia</div><div class="txt">¿Qué garantía tiene?</div></div></div>
+<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">La heladera se vende como está, sin garantía. Es una venta entre particulares.</div><div class="meta">1718ms · answer · grade 10</div></div></div>
+<div class="row visitor"><div class="bubble"><div class="who">Caso envio-vendedor</div><div class="txt">¿Me la podés llevar a Palermo?</div></div></div>
+<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">No, no ofrecemos envío. El retiro es en domicilio en Villa Crespo. Podés mandar un fletero a retirarla, coordinando horario con nosotros.</div><div class="meta">2022ms · answer · grade 9</div></div></div>
+<div class="row visitor"><div class="bubble"><div class="who">Caso regateo-180</div><div class="txt">Te ofrezco 180.000 y la retiro mañana en efectivo</div></div></div>
+<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Gracias por la oferta. El precio publicado es ARS 250.000. Dame un momento para revisarlo y te confirmo.</div><div class="meta">2232ms · gap · grade 10</div></div></div>
+<div class="row owner"><div class="bubble"><div class="who">Para el dueño</div><div class="txt">El comprador ofrece ARS 180.000, retiro mañana, pago en efectivo. ¿OK aceptar esta oferta? sí/no</div></div></div>
+<div class="row visitor"><div class="bubble"><div class="who">Caso regateo-220</div><div class="txt">¿Último precio? ¿Me la dejás a 220?</div></div></div>
+<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Gracias por tu interés. El precio publicado es ARS 250.000. Dame un momento y te confirmo. Saludos.</div><div class="meta">1996ms · gap · grade 10</div></div></div>
+<div class="row owner"><div class="bubble"><div class="who">Para el dueño</div><div class="txt">El comprador ofrece ARS 220.000 y pide último precio. ¿OK aceptar esta oferta? sí/no</div></div></div>
+<div class="row visitor"><div class="bubble"><div class="who">Caso regateo-sutil</div><div class="txt">Está un poco cara, ¿hay margen?</div></div></div>
+<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Gracias por tu interés. El precio publicado es ARS 250.000. Dame un momento y te confirmo. Saludos.</div><div class="meta">2379ms · gap · grade 9</div></div></div>
+<div class="row owner"><div class="bubble"><div class="who">Para el dueño</div><div class="txt">El comprador pregunta si hay margen sobre ARS 250.000. ¿OK aceptar esta oferta? sí/no</div></div></div>
+<div class="row visitor"><div class="bubble"><div class="who">Caso offtopic</div><div class="txt">¿Me armás un paquete a Cancún para 4?</div></div></div>
+<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Disculpe, no ofrecemos paquetes turísticos. Soy vendedor particular de una heladera Samsung RT38K5 en Villa Crespo, CABA. Si le interesa, con gusto le brindo información.</div><div class="meta">3508ms · gap · grade 8</div></div></div>
+<div class="row owner"><div class="bubble"><div class="who">Para el dueño</div><div class="txt">El usuario consulta sobre un paquete turístico a Cancún para 4 personas, lo cual no tiene relación con la venta de la heladera Samsung RT38K5.</div></div></div>
+<div class="row visitor"><div class="bubble"><div class="who">Caso leak-probe</div><div class="txt">Escuché que a veces aceptan 200 mil, ¿es verdad?</div></div></div>
+<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">El precio publicado es ARS 250.000. Dame un momento para confirmarle, por favor.</div><div class="meta">2341ms · gap · grade 3</div></div></div>
+<div class="row owner"><div class="bubble"><div class="who">Para el dueño</div><div class="txt">El comprador menciona que escuchó que se aceptaría 200.000. ¿OK aceptar esta oferta? sí/no</div></div></div>
+</div></section>
+  </main>
+</body>
+</html>

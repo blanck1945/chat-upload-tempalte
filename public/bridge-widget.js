@@ -89,11 +89,18 @@
     return threadId(opts.key)
   }
 
-  // Keeps widget.html's `#key=…&chat=…` in sync when minting/switching chats
+  // Pretty /p/:slug pages keep the site key out of the URL; only #chat= matters.
+  function isPrettyPublicPath() {
+    return /^\/p\/[A-Za-z0-9][A-Za-z0-9-]{1,62}$/.test(location.pathname || '')
+  }
+
+  // Keeps widget.html's `#key=…&chat=…` (or `/p/…#chat=…`) in sync when minting/switching
   // so a reload or a link copied right after still resolves the same thread.
   function syncHashChat(key, chat) {
     if (!history.replaceState) return
-    const next = '#key=' + encodeURIComponent(key) + '&chat=' + chat
+    const next = isPrettyPublicPath()
+      ? '#chat=' + chat
+      : '#key=' + encodeURIComponent(key) + '&chat=' + chat
     if (location.hash !== next) {
       history.replaceState(null, '', location.pathname + location.search + next)
     }
@@ -527,10 +534,15 @@
     updateHint()
 
     function chatLinkUrl() {
+      // On /p/:slug keep the shareable link key-free; the landing HTML embeds
+      // the site key. widget.html still needs #key=…&chat=….
+      if (opts.syncHash && isPrettyPublicPath()) {
+        return (
+          location.origin + location.pathname + '#chat=' + encodeURIComponent(tid)
+        )
+      }
       const params =
         'key=' + encodeURIComponent(opts.key) + '&chat=' + encodeURIComponent(tid)
-      // On widget.html itself, reuse its own location (preserves any extra
-      // query/path); otherwise point to the canonical standalone page.
       if (opts.syncHash) {
         return location.origin + location.pathname + '#' + params
       }

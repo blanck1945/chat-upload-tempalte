@@ -455,8 +455,11 @@ export function renderPublicLandingHtml(landing: PublicLanding): string {
       `Consultá por chat sobre ${landing.agentName || landing.siteName}.`,
   )
   const url = escapeHtml(`${DEFAULT_WIDGET_CTA_URL}/p/${landing.slug}`)
-  const keyAttr = escapeHtml(landing.siteKey)
-  const agent = escapeHtml(landing.agentName || 'Bridge')
+  const keyJson = JSON.stringify(landing.siteKey)
+  const baseJson = JSON.stringify(DEFAULT_WIDGET_CTA_URL)
+  // Full-page Bridge chat (same UX as widget.html) + OG for IG/WhatsApp.
+  // Site key stays in the page script, not in the shareable path; #chat=
+  // still scopes each visitor conversation.
   return `<!DOCTYPE html>
 <html lang="es">
 <head>
@@ -471,38 +474,57 @@ export function renderPublicLandingHtml(landing: PublicLanding): string {
   <meta name="twitter:card" content="summary" />
   <meta name="twitter:title" content="${title}" />
   <meta name="twitter:description" content="${desc}" />
-  <meta name="theme-color" content="#0b1416" />
+  <meta name="theme-color" content="#0e0f14" />
   <style>
-    :root { color-scheme: dark; }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0; min-height: 100dvh;
-      font-family: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
-      color: #e7efea; background:
-        radial-gradient(90% 60% at 50% -10%, #1a3a40 0%, transparent 55%), #0b1416;
+    html, body { margin: 0; height: 100%; background: #0e0f14; }
+    #bridge-widget-frame {
+      height: 100%; width: 100%; max-width: 420px; margin: 0 auto;
+      padding: 8px; box-sizing: border-box;
     }
-    .wrap { max-width: 28rem; margin: 0 auto; padding: 1.25rem 1rem 6rem; }
-    .eyebrow { margin: 0; font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: #c8f25a; }
-    h1 { margin: 0.35rem 0 0.5rem; font-size: clamp(1.45rem, 5vw, 1.85rem); line-height: 1.2; font-weight: 650; }
-    .lead { margin: 0; color: #9db3af; line-height: 1.45; font-size: 0.95rem; }
-    .hint { margin: 1rem 0 0; font-size: 0.78rem; color: #5d7672; }
   </style>
 </head>
 <body>
-  <main class="wrap">
-    <p class="eyebrow">Bridge</p>
-    <h1>${agent}</h1>
-    <p class="lead">${desc}</p>
-    <p class="hint">Abrí el chat con el botón. Cada persona tiene su propia conversación.</p>
-  </main>
-  <script
-    src="${DEFAULT_WIDGET_CTA_URL}/bridge-widget.js"
-    data-site-key="${keyAttr}"
-    data-api-base="${DEFAULT_WIDGET_CTA_URL}"
-    data-launcher="1"
-    data-theme="dark"
-    async
-  ></script>
+  <div id="bridge-widget-frame"></div>
+  <script>
+    ;(function () {
+      var SITE_KEY = ${keyJson};
+      var API_BASE = ${baseJson};
+      function readHashParams() {
+        var hash = (location.hash || '').replace(/^#/, '');
+        if (!hash) return new URLSearchParams();
+        return new URLSearchParams(hash.indexOf('=') >= 0 ? hash : 'chat=' + hash);
+      }
+      function uuid() {
+        if (crypto.randomUUID) return crypto.randomUUID();
+        return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+          var r = (Math.random() * 16) | 0;
+          var v = c === 'x' ? r : (r & 0x3) | 0x8;
+          return v.toString(16);
+        });
+      }
+      var hp = readHashParams();
+      var chat = hp.get('chat') || '';
+      if (!chat) {
+        chat = uuid();
+        var next = '#chat=' + chat;
+        if (history.replaceState) {
+          history.replaceState(null, '', location.pathname + location.search + next);
+        } else {
+          location.replace(location.pathname + location.search + next);
+        }
+      }
+      var s = document.createElement('script');
+      s.src = API_BASE + '/bridge-widget.js';
+      s.async = true;
+      s.setAttribute('data-site-key', SITE_KEY);
+      s.setAttribute('data-api-base', API_BASE);
+      s.setAttribute('data-target', 'bridge-widget-frame');
+      s.setAttribute('data-chat-id', chat);
+      s.setAttribute('data-sync-hash', '1');
+      s.setAttribute('data-theme', 'dark');
+      document.body.appendChild(s);
+    })();
+  </script>
 </body>
 </html>`
 }

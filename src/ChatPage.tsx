@@ -9,6 +9,7 @@ import {
 import type { AuthUser } from './App'
 import { AgentsPanel } from './chat/AgentsPanel'
 import { ChatHeader } from './chat/ChatHeader'
+import { ClaimedThreadsPanel } from './chat/ClaimedThreadsPanel'
 import { Composer } from './chat/Composer'
 import { PerfPanel } from './chat/PerfPanel'
 import { parseServerTiming, startTimer, type PerfMeta } from './chat/perf'
@@ -65,6 +66,7 @@ export function ChatPage({
   )
   const [agentsOpen, setAgentsOpen] = useState(false)
   const [perfOpen, setPerfOpen] = useState(false)
+  const [claimedOpen, setClaimedOpen] = useState(false)
   const [roomId, setRoomId] = useState<string>(DEFAULT_ROOM_ID)
   const [agentRooms, setAgentRooms] = useState<ChatRoomOption[]>([])
   const [roomView, setRoomView] = useState<'room' | 'visitors'>('room')
@@ -578,6 +580,7 @@ export function ChatPage({
         onOpenAgents={() => setAgentsOpen(true)}
         onOpenIntegrations={onOpenIntegrations}
         onOpenPerf={() => setPerfOpen(true)}
+        onOpenClaimed={() => setClaimedOpen(true)}
         onUsernameSaved={(username) => onUserChange({ ...user, username })}
       />
       <RoomSwitcher
@@ -613,6 +616,10 @@ export function ChatPage({
         }}
       />
       <PerfPanel open={perfOpen} onClose={() => setPerfOpen(false)} />
+      <ClaimedThreadsPanel
+        open={claimedOpen}
+        onClose={() => setClaimedOpen(false)}
+      />
       {activeAgentId && roomView === 'visitors' ? (
         <div className="vt-panel">
           <VisitorThreads agentId={activeAgentId} />

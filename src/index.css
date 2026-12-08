@@ -2283,3 +2283,45 @@ video.link-preview-media {
     max-height: 48vh;
   }
 }
+
+.claimed-panel-hint {
+  margin-bottom: 0.65rem;
+}
+
+.claimed-panel-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.claimed-panel-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-ctl);
+  font-size: 0.82rem;
+}
+
+.claimed-panel-item-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.claimed-panel-item-meta {
+  font-size: 0.72rem;
+  color: var(--text-dim);
+}
+
+.claimed-panel-open {
+  text-decoration: none;
+}
+
+.claimed-panel-nolink {
+  font-size: 0.72rem;
+}

@@ -307,6 +307,20 @@ export async function ensureAgentsSchema(
         CREATE INDEX IF NOT EXISTS idx_chat_widget_messages_thread
         ON chat_widget_messages (site_id, thread_id, created_at DESC)
       `)
+      await db.execute(`
+        CREATE TABLE IF NOT EXISTS chat_widget_threads (
+          site_id TEXT NOT NULL,
+          thread_id TEXT NOT NULL,
+          claimed_user_id TEXT,
+          created_at TEXT NOT NULL,
+          last_at TEXT NOT NULL,
+          PRIMARY KEY (site_id, thread_id)
+        )
+      `)
+      await db.execute(`
+        CREATE INDEX IF NOT EXISTS idx_chat_widget_threads_claimed
+        ON chat_widget_threads (claimed_user_id, last_at DESC)
+      `)
     })().catch((err) => {
       agentsSchemaReady = null
       throw err

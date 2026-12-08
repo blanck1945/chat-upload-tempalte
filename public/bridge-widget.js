@@ -1,7 +1,9 @@
 ;(function () {
   'use strict'
 
-  const STORAGE_THREAD = 'bridge_widget_thread_id'
+  const STORAGE_THREAD_LEGACY = 'bridge_widget_thread_id'
+  // Same shape as lib/widget.ts SITE_KEY_PARSE: canal_wk_<siteId>_<secret>.
+  const SITE_KEY_PARSE = /^canal_wk_([A-Za-z0-9_-]{12})_([A-Za-z0-9_-]{43})$/
 
   function scriptEl() {
     return (
@@ -35,17 +37,36 @@
     })
   }
 
-  function threadId() {
+  // Per-site storage key: prefer the siteId segment of canal_wk_<id>_<secret>
+  // so a rotated secret doesn't orphan the visitor's thread. Fall back to a
+  // hash-ish suffix of the full key if it doesn't match the expected shape.
+  function storageKeyFor(key) {
+    const m = SITE_KEY_PARSE.exec(key || '')
+    const scope = m ? m[1] : String(key || '').slice(-24)
+    return 'bridge_widget_thread:' + scope
+  }
+
+  function threadId(key) {
+    const storageKey = storageKeyFor(key)
     let id = ''
     try {
-      id = localStorage.getItem(STORAGE_THREAD) || ''
+      id = localStorage.getItem(storageKey) || ''
+      if (!id) {
+        // One-time migration from the old global (unscoped) thread id, if present.
+        const legacy = localStorage.getItem(STORAGE_THREAD_LEGACY) || ''
+        if (legacy) {
+          id = legacy
+          localStorage.setItem(storageKey, id)
+          localStorage.removeItem(STORAGE_THREAD_LEGACY)
+        }
+      }
     } catch {
       /* ignore */
     }
     if (!id) {
       id = uuid()
       try {
-        localStorage.setItem(STORAGE_THREAD, id)
+        localStorage.setItem(storageKey, id)
       } catch {
         /* ignore */
       }
@@ -447,7 +468,7 @@
       })
     }
 
-    const tid = threadId()
+    const tid = threadId(opts.key)
     let pollTimer = null
     let sending = false
 

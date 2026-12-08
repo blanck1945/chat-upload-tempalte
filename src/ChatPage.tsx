@@ -14,7 +14,9 @@ import { PerfPanel } from './chat/PerfPanel'
 import { parseServerTiming, startTimer, type PerfMeta } from './chat/perf'
 import { RoomSwitcher } from './chat/RoomSwitcher'
 import { Timeline } from './chat/Timeline'
+import { VisitorThreads } from './chat/VisitorThreads'
 import {
+  agentIdFromRoom,
   agentRoomId,
   ALLOWED_EXT,
   DEFAULT_ROOM_ID,
@@ -65,6 +67,7 @@ export function ChatPage({
   const [perfOpen, setPerfOpen] = useState(false)
   const [roomId, setRoomId] = useState<string>(DEFAULT_ROOM_ID)
   const [agentRooms, setAgentRooms] = useState<ChatRoomOption[]>([])
+  const [roomView, setRoomView] = useState<'room' | 'visitors'>('room')
 
   const newestAtRef = useRef<string>('')
   const knownRef = useRef<Set<string>>(new Set())
@@ -189,9 +192,12 @@ export function ChatPage({
       setError('')
       setToast('')
       setRoomId(nextRoom)
+      setRoomView('room')
     },
     [roomId],
   )
+
+  const activeAgentId = agentIdFromRoom(roomId)
 
   const loadLatest = useCallback(async (silent = false) => {
     if (!silent) setLoading(true)
@@ -579,6 +585,26 @@ export function ChatPage({
         activeRoomId={roomId}
         onSelect={switchRoom}
       />
+      {activeAgentId ? (
+        <nav className="vt-tabs" aria-label="Vista del agente">
+          <button
+            type="button"
+            className={`room-chip${roomView === 'room' ? ' active' : ''}`}
+            aria-current={roomView === 'room' ? 'true' : undefined}
+            onClick={() => setRoomView('room')}
+          >
+            Este agente
+          </button>
+          <button
+            type="button"
+            className={`room-chip${roomView === 'visitors' ? ' active' : ''}`}
+            aria-current={roomView === 'visitors' ? 'true' : undefined}
+            onClick={() => setRoomView('visitors')}
+          >
+            Visitantes
+          </button>
+        </nav>
+      ) : null}
       <AgentsPanel
         open={agentsOpen}
         onClose={() => {
@@ -587,32 +613,40 @@ export function ChatPage({
         }}
       />
       <PerfPanel open={perfOpen} onClose={() => setPerfOpen(false)} />
-      <Timeline
-        messages={messages}
-        mineIds={mineIds}
-        animateIds={animateIds}
-        hasMore={hasMore}
-        loadingOlder={loadingOlder}
-        onLoadOlder={() => void loadOlder()}
-        loading={loading}
-        error={error}
-        onRetry={() => void loadLatest()}
-        onClearAnimate={clearAnimate}
-        stickToBottomRef={stickToBottomRef}
-        onImageLoaded={onImageLoaded}
-      />
-      <Composer
-        userEmail={userEmail}
-        body={body}
-        setBody={setBody}
-        pending={pending}
-        removePending={removePending}
-        hasPendingPhotos={hasPendingPhotos}
-        canSend={canSend}
-        sending={sending}
-        onSubmit={onSubmit}
-        addFiles={addFiles}
-      />
+      {activeAgentId && roomView === 'visitors' ? (
+        <div className="vt-panel">
+          <VisitorThreads agentId={activeAgentId} />
+        </div>
+      ) : (
+        <>
+          <Timeline
+            messages={messages}
+            mineIds={mineIds}
+            animateIds={animateIds}
+            hasMore={hasMore}
+            loadingOlder={loadingOlder}
+            onLoadOlder={() => void loadOlder()}
+            loading={loading}
+            error={error}
+            onRetry={() => void loadLatest()}
+            onClearAnimate={clearAnimate}
+            stickToBottomRef={stickToBottomRef}
+            onImageLoaded={onImageLoaded}
+          />
+          <Composer
+            userEmail={userEmail}
+            body={body}
+            setBody={setBody}
+            pending={pending}
+            removePending={removePending}
+            hasPendingPhotos={hasPendingPhotos}
+            canSend={canSend}
+            sending={sending}
+            onSubmit={onSubmit}
+            addFiles={addFiles}
+          />
+        </>
+      )}
 
       {dragging ? (
         <div className="drop-overlay" aria-hidden="true">

@@ -16,12 +16,19 @@ import {
   type FollowupPolicy,
   type ReplyPolicy,
 } from '../lib/agents.js'
+import { MAX_BODY_LEN } from '../lib/turso.js'
 import {
   createWidgetSite,
+  insertOwnerWidgetReply,
+  listWidgetMessagesForOwner,
   listWidgetSitesForAgent,
+  listWidgetThreadsForSite,
+  publicWidgetMessage,
   publicWidgetSiteShape,
   revokeWidgetSite,
 } from '../lib/widget.js'
+
+const THREAD_ID_RE = /^[0-9a-f-]{36}$/i
 
 const VALID_POLICY = new Set<ReplyPolicy>([
   'off',
@@ -176,6 +183,101 @@ export default async function handler(
           return
         }
         res.status(200).json({ ok: true })
+        return
+      }
+    }
+
+    if (agentId && action === 'widget-threads' && req.method === 'GET') {
+      const siteId =
+        typeof req.query.siteId === 'string' ? req.query.siteId.trim() : ''
+      if (!siteId) {
+        res.status(400).json({ ok: false, error: 'siteId requerido' })
+        return
+      }
+      const threads = await listWidgetThreadsForSite(siteId, agentId, user.id)
+      if (!threads) {
+        res.status(404).json({ ok: false, error: 'No encontrado' })
+        return
+      }
+      res.status(200).json({ ok: true, threads })
+      return
+    }
+
+    if (agentId && action === 'widget-thread-messages') {
+      const siteId =
+        typeof req.query.siteId === 'string' ? req.query.siteId.trim() : ''
+      if (!siteId) {
+        res.status(400).json({ ok: false, error: 'siteId requerido' })
+        return
+      }
+
+      if (req.method === 'GET') {
+        const thread =
+          typeof req.query.thread === 'string' ? req.query.thread.trim() : ''
+        if (!thread) {
+          res.status(400).json({ ok: false, error: 'thread requerido' })
+          return
+        }
+        const rawLimit = Number(req.query.limit)
+        const limit = Number.isFinite(rawLimit) ? rawLimit : 50
+        const result = await listWidgetMessagesForOwner(
+          siteId,
+          agentId,
+          user.id,
+          thread,
+          limit,
+        )
+        if (!result) {
+          res.status(404).json({ ok: false, error: 'No encontrado' })
+          return
+        }
+        res.status(200).json({
+          ok: true,
+          messages: result.messages.map((m) => publicWidgetMessage(m)),
+        })
+        return
+      }
+
+      if (req.method === 'POST') {
+        const agent = await getAgentForOwner(agentId, user.id)
+        if (!agent) {
+          res.status(404).json({ ok: false, error: 'No encontrado' })
+          return
+        }
+        const body = (req.body ?? {}) as { threadId?: string; body?: string }
+        const threadId = String(body.threadId ?? '').trim()
+        const text = String(body.body ?? '').trim()
+        if (!threadId || !THREAD_ID_RE.test(threadId)) {
+          res.status(400).json({ ok: false, error: 'threadId inválido' })
+          return
+        }
+        if (!text) {
+          res.status(400).json({ ok: false, error: 'Mensaje requerido' })
+          return
+        }
+        if (text.length > MAX_BODY_LEN) {
+          res.status(413).json({
+            ok: false,
+            error: `Mensaje demasiado largo (máx ${MAX_BODY_LEN}).`,
+          })
+          return
+        }
+        const message = await insertOwnerWidgetReply({
+          siteId,
+          agentId,
+          ownerUserId: user.id,
+          threadId,
+          agent,
+          body: text,
+        })
+        if (!message) {
+          res.status(404).json({ ok: false, error: 'No encontrado' })
+          return
+        }
+        res.status(201).json({
+          ok: true,
+          message: publicWidgetMessage(message),
+        })
         return
       }
     }

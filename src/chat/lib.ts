@@ -39,6 +39,11 @@ export function agentRoomId(agentId: string): string {
   return `agent:${agentId}`
 }
 
+/** `agent:<uuid>` → `<uuid>`; `null` for the General room or anything else. */
+export function agentIdFromRoom(roomId: string): string | null {
+  return roomId.startsWith('agent:') ? roomId.slice('agent:'.length) : null
+}
+
 export const MAX_AUTHOR_LEN = 80
 export const MAX_BODY_LEN = 20_000
 export const MAX_ATTACHMENTS = 5

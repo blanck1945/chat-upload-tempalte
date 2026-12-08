@@ -380,6 +380,118 @@ export async function revokeWidgetSite(
   return r.rowsAffected > 0
 }
 
+/**
+ * Loads the site only if it belongs to `agentId` AND `ownerUserId` — the
+ * shared ownership check used by every owner-facing (authenticated,
+ * cookie-session) widget route below.
+ */
+async function verifyOwnerSite(
+  siteId: string,
+  agentId: string,
+  ownerUserId: string,
+): Promise<WidgetSite | null> {
+  const agent = await getAgentForOwner(agentId, ownerUserId)
+  if (!agent) return null
+  const db = getTurso()
+  await ensureAgentsSchema(db)
+  const r = await db.execute({
+    sql: `
+      SELECT * FROM chat_widget_sites
+      WHERE id = ? AND agent_id = ? AND owner_user_id = ?
+      LIMIT 1
+    `,
+    args: [siteId, agentId, ownerUserId],
+  })
+  const row = r.rows[0] as Record<string, unknown> | undefined
+  if (!row) return null
+  return mapSiteRow(row)
+}
+
+export type WidgetThreadSummary = {
+  threadId: string
+  lastBody: string
+  lastAt: string
+  messageCount: number
+}
+
+/**
+ * One row per visitor thread for this site, newest activity first — the
+ * "inbox" list an owner sees in Bridge for a given agent's widget.
+ * Returns `null` when the site doesn't belong to this owner's agent.
+ */
+export async function listWidgetThreadsForSite(
+  siteId: string,
+  agentId: string,
+  ownerUserId: string,
+): Promise<WidgetThreadSummary[] | null> {
+  const site = await verifyOwnerSite(siteId, agentId, ownerUserId)
+  if (!site) return null
+
+  const db = getTurso()
+  await ensureAgentsSchema(db)
+  const r = await db.execute({
+    sql: `
+      SELECT thread_id, body AS last_body, created_at AS last_at, cnt AS message_count
+      FROM (
+        SELECT
+          thread_id,
+          body,
+          created_at,
+          COUNT(*) OVER (PARTITION BY thread_id) AS cnt,
+          ROW_NUMBER() OVER (PARTITION BY thread_id ORDER BY created_at DESC) AS rn
+        FROM chat_widget_messages
+        WHERE site_id = ?
+      )
+      WHERE rn = 1
+      ORDER BY last_at DESC
+      LIMIT 200
+    `,
+    args: [siteId],
+  })
+  return (r.rows as Array<Record<string, unknown>>).map((row) => ({
+    threadId: String(row.thread_id),
+    lastBody: String(row.last_body ?? ''),
+    lastAt: String(row.last_at),
+    messageCount: Number(row.message_count ?? 0),
+  }))
+}
+
+/**
+ * Owner (cookie session) reading one thread's messages — same shape/order
+ * as the visitor-facing `listWidgetMessages`, gated by ownership.
+ */
+export async function listWidgetMessagesForOwner(
+  siteId: string,
+  agentId: string,
+  ownerUserId: string,
+  threadId: string,
+  limit: number,
+): Promise<{ messages: WidgetMessage[] } | null> {
+  const site = await verifyOwnerSite(siteId, agentId, ownerUserId)
+  if (!site) return null
+  return listWidgetMessages(siteId, threadId, limit)
+}
+
+/** Owner replying, as the agent, into a visitor's thread. */
+export async function insertOwnerWidgetReply(input: {
+  siteId: string
+  agentId: string
+  ownerUserId: string
+  threadId: string
+  agent: ChatAgent
+  body: string
+}): Promise<WidgetMessage | null> {
+  const site = await verifyOwnerSite(input.siteId, input.agentId, input.ownerUserId)
+  if (!site) return null
+  return insertWidgetMessage({
+    siteId: input.siteId,
+    threadId: input.threadId,
+    authorType: 'agent',
+    author: input.agent.name,
+    body: input.body,
+  })
+}
+
 export async function listWidgetMessages(
   siteId: string,
   threadId: string,

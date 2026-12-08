@@ -134,7 +134,30 @@ La site key va en el **fragmento** (`#`), no en `?query=` (evita logs y Referer)
 
 ---
 
-## 5. API (si armás tu propia UI)
+## 5. Chat único por visitante y bandeja del dueño
+
+Cada visitante (sin cuenta Bridge) habla a través del widget o del link
+`https://…/widget.html#key=canal_wk_…`. El script genera un `threadId` (UUID)
+la primera vez y lo guarda en `localStorage`, **scopeado por sitio**
+(`bridge_widget_thread:<siteId>`) — así dos sitios/agentes distintos en el
+mismo navegador nunca comparten thread, y rotar el secreto del sitio no
+"huérfana" el thread del visitante (el `siteId` no cambia).
+
+El dueño ve y responde esas conversaciones **desde Bridge**, sin mezclarlas
+con el chat General ni con otros visitantes:
+
+1. Entrá a Bridge → abrí el room del agente (chip `@nombre-agente`).
+2. En el sub-selector **"Este agente" / "Visitantes"**, elegí **Visitantes**.
+3. Se lista un thread por visitante (último mensaje + hora); al abrir uno,
+   ves la conversación completa y podés responder — la respuesta se inserta
+   como mensaje del agente en ese thread puntual.
+
+Si el agente no tiene un sitio Widget creado, el panel muestra un aviso:
+"Creá un sitio Widget en Avanzado / Integraciones para chats externos."
+
+---
+
+## 6. API (si armás tu propia UI)
 
 Base: `https://chat-upload-tempalte.vercel.app/api/v1?path=widget/…`  
 Header: `Authorization: Bearer canal_wk_…`
@@ -145,11 +168,15 @@ Header: `Authorization: Bearer canal_wk_…`
 | GET | `widget/messages` | `thread=<uuid>&limit=40` |
 | POST | `widget/messages` | `{ "threadId": "<uuid>", "body": "…" }` |
 
-El `threadId` lo genera el cliente (UUID) y lo guarda en `localStorage` (`bridge_widget_thread_id`).
+El `threadId` lo genera el cliente (UUID) y lo guarda en `localStorage`
+(`bridge_widget_thread:<siteId>`, ver sección 5).
+
+Para la bandeja del dueño (misma API, con cookie de sesión en vez de site
+key): `GET/POST /api/agents?id=<agentId>&action=widget-threads|widget-thread-messages&siteId=…`.
 
 ---
 
-## 6. Local
+## 7. Local
 
 ```bash
 # .env.local

@@ -226,7 +226,7 @@ textarea {
 /* Shell */
 .shell {
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
   height: 100vh;
   height: 100dvh;
   max-height: 100dvh;
@@ -613,9 +613,20 @@ textarea {
   }
 }
 
+/* Secondary tabs for an agent room: "Este agente" vs "Visitantes" */
+.vt-tabs {
+  grid-row: 3;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0 1rem 0.5rem;
+  background: color-mix(in srgb, var(--ink-1) 70%, transparent);
+  border-bottom: 1px solid var(--line-soft);
+}
+
 /* Timeline */
 .timeline-wrap {
-  grid-row: 3;
+  grid-row: 4;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -1113,7 +1124,7 @@ video.link-preview-media {
 
 /* Composer */
 .composer {
-  grid-row: 4;
+  grid-row: 5;
   padding: 0.65rem 1rem;
   padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
   background: color-mix(in srgb, var(--ink-1) 82%, transparent);
@@ -1637,6 +1648,155 @@ video.link-preview-media {
   overflow-x: auto;
   white-space: pre-wrap;
   word-break: break-all;
+}
+
+/* Visitor threads — owner inbox for widget visitors, inside an agent room */
+.vt-panel {
+  grid-row: 4;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.75rem 1rem;
+  display: flex;
+  flex-direction: column;
+}
+
+.vt-muted {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+}
+
+.vt-empty {
+  padding: 1rem 0;
+}
+
+.vt-thread-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.vt-thread-item {
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-ctl);
+  background: var(--ink-2);
+  color: var(--text);
+  padding: 0.55rem 0.7rem;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.vt-thread-item:hover {
+  background: var(--ink-3);
+}
+
+.vt-thread-item-body {
+  font-size: 0.85rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vt-thread-item-meta {
+  font-size: 0.72rem;
+  color: var(--text-dim);
+}
+
+.vt-thread {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+  gap: 0.5rem;
+}
+
+.vt-thread-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.vt-thread-meta {
+  font-size: 0.75rem;
+  color: var(--text-dim);
+}
+
+.vt-messages {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.25rem 0;
+}
+
+.vt-msg {
+  max-width: 85%;
+  padding: 0.5rem 0.65rem;
+  border-radius: var(--r-ctl);
+  background: var(--ink-2);
+}
+
+.vt-msg--visitor {
+  align-self: flex-start;
+}
+
+.vt-msg--agent {
+  align-self: flex-end;
+  background: color-mix(in srgb, var(--signal) 16%, var(--ink-2));
+}
+
+.vt-msg-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.68rem;
+  color: var(--text-dim);
+  margin-bottom: 0.2rem;
+}
+
+.vt-msg-body {
+  font-size: 0.85rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.vt-composer {
+  display: flex;
+  gap: 0.5rem;
+  padding-top: 0.25rem;
+}
+
+.vt-composer input {
+  flex: 1;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-ctl);
+  background: var(--ink-2);
+  color: var(--text);
+  padding: 0.5rem 0.65rem;
+  font-size: 0.85rem;
+}
+
+.vt-composer button {
+  border: none;
+  border-radius: var(--r-ctl);
+  background: var(--signal);
+  color: var(--signal-ink);
+  padding: 0.5rem 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.vt-composer button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .agents-secret-box {

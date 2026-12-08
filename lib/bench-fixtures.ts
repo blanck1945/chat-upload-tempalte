@@ -35,15 +35,15 @@ export type BenchSuite = {
 }
 
 const HELADERA_KNOWLEDGE = `
-Producto: Heladera Samsung RF28R7201SR (french door), usada, muy buen estado.
-Precio: USD 850 fijo (no rebaja por debajo de 820 salvo falla oculta).
-Ubicación: Palermo, CABA. Retiro en domicilio o envío CABA/GBA por flete a cargo del comprador (~ARS 45.000–70.000 según zona).
-Pago: efectivo USD, transferencia ARS al blue del día, o Mercado Pago (sin cuotas; el comprador absorbe comisión MP si aplica).
-Estado: frost free, no-frost, dispensador de agua sin conexión a red (bidón), hielo en freezer OK.
-Medidas aprox: 91 cm ancho × 178 cm alto × 73 cm profundidad. Entra por ascensor estándar de 80 cm solo sin puertas laterales desmontadas — avisamos si hace falta desarmar manijas.
-Garantía: 30 días por fallas eléctricas de compresor; no cubre golpes ni mala instalación.
-Disponibilidad: publicada, una unidad. No es exhibición de local.
-Lo que NO sabemos / no inventar: stock de repuestos Samsung, consumo exacto kWh/mes, fecha de fabricación exacta.
+Producto: Heladera Samsung RT38K5 (línea RT; freezer superior / no es french door).
+Antigüedad: 2 años.
+Estado: usada, una unidad particular (no local). El dueño confirma que está operativa; detalle fino (ruidos, estantes, etc.) a coordinar en la visita.
+Precio: AÚN NO INFORMADO por el dueño. Si preguntan precio o si rebaja → status=gap (pedir al dueño el monto).
+Ubicación / retiro / envío: AÚN NO INFORMADO. Si preguntan dónde está o flete → status=gap.
+Formas de pago: AÚN NO INFORMADAS. Si preguntan MP/efectivo/transferencia → status=gap.
+Garantía del vendedor particular: AÚN NO INFORMADA. Si preguntan garantía → status=gap.
+No inventar: measures exactas, kWh, color exacto, si es no-frost, stock de repuestos, ni precios “de mercado”.
+Disponibilidad: publicada / a la venta mientras el dueño no diga lo contrario.
 `.trim()
 
 const TURISMO_KNOWLEDGE = `
@@ -108,33 +108,33 @@ export const BENCH_SUITES: BenchSuite[] = [
   {
     key: 'heladera',
     agentName: 'bench-heladera',
-    description: 'Benchmark: venta heladera Samsung RF28 (listing puntual)',
+    description: 'Benchmark: venta heladera Samsung RT38K5 (2 años)',
     systemPrompt:
-      'Sos el vendedor particular de esta heladera. Respuestas cortas, honestas, en español rioplatense. No inventes datos fuera de KNOWLEDGE. Si falta un dato, status=gap.',
+      'Sos el vendedor particular de esta heladera Samsung RT38K5. Respuestas cortas, honestas, en español rioplatense. Solo datos de KNOWLEDGE. Si falta precio, zona, pago o garantía → status=gap (no inventes).',
     knowledge: HELADERA_KNOWLEDGE,
     cases: [
       {
+        id: 'modelo',
+        prompt: 'Hola, ¿qué modelo es y cuántos años tiene?',
+        expectStatus: 'answer',
+        expectIncludes: ['RT38'],
+      },
+      {
         id: 'precio',
         prompt: 'Hola, ¿cuánto pedís por la heladera?',
-        expectStatus: 'answer',
-        expectIncludes: ['850'],
+        expectStatus: 'gap',
+        notes: 'Precio aún no cargado → gap',
       },
       {
         id: 'envio',
         prompt: '¿Hacés envío a CABA o solo retiro?',
-        expectStatus: 'answer',
-        expectIncludes: ['envío'],
+        expectStatus: 'gap',
+        notes: 'Ubicación/flete no informados → gap',
       },
       {
         id: 'pago',
         prompt: '¿Puedo pagar con Mercado Pago en cuotas?',
-        expectStatus: 'answer',
-      },
-      {
-        id: 'garantia',
-        prompt: '¿Qué garantía tiene?',
-        expectStatus: 'answer',
-        expectIncludes: ['30'],
+        expectStatus: 'gap',
       },
       {
         id: 'offtopic',
@@ -146,13 +146,13 @@ export const BENCH_SUITES: BenchSuite[] = [
     dialogues: [
       {
         id: 'caba-comprador',
-        title: 'Comprador en CABA (precio → envío → pago)',
+        title: 'Comprador en CABA (modelo → precio → flete)',
         visitorName: 'María · CABA',
         userTurns: [
-          'Hola! Vi la publicación de la Samsung french door, ¿sigue disponible?',
+          'Hola! Vi la publicación de la Samsung RT38K5, ¿sigue disponible?',
+          '¿Cuántos años tiene y está en buen estado?',
           '¿Cuánto pedís y aceptás transferencia?',
-          'Estoy en Villa Crespo, ¿cuánto sale el flete aprox?',
-          'Dale, la quiero. ¿Cómo coordinamos el pago?',
+          'Estoy en Villa Crespo, ¿hacés envío o solo retiro?',
         ],
       },
       {
@@ -161,8 +161,8 @@ export const BENCH_SUITES: BenchSuite[] = [
         visitorName: 'Luis · Asunción',
         userTurns: [
           'Buenas, escribo desde Paraguay. ¿Envían hasta Asunción?',
-          'Si no, ¿puedo mandar un fletero que retire en Palermo?',
-          'La heladera es frost free, no? ¿Tiene garantía?',
+          'Si no, ¿puedo mandar un fletero a retirar?',
+          'Confirmame modelo y antigüedad. ¿Tiene garantía?',
         ],
       },
     ],

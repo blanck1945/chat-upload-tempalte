@@ -2429,3 +2429,23 @@ video.link-preview-media {
   font-size: 0.68rem; opacity: 0.7; margin-bottom: 0.15rem;
 }
 .bench-bubble-body { white-space: pre-wrap; word-break: break-word; }
+
+.integ-tone-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.35rem;
+}
+.integ-tone {
+  border: 1px solid var(--line-soft);
+  background: transparent;
+  color: inherit;
+  border-radius: 999px;
+  padding: 0.35rem 0.7rem;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+.integ-tone.on {
+  border-color: var(--accent, #c8f25a);
+  background: color-mix(in srgb, var(--accent, #c8f25a) 16%, transparent);
+}

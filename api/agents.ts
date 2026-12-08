@@ -16,6 +16,7 @@ import {
   type FollowupPolicy,
   type ReplyPolicy,
 } from '../lib/agents.js'
+import { listReplyTones, parseReplyTone, REPLY_TONES } from '../lib/reply-tones.js'
 import { MAX_BODY_LEN } from '../lib/turso.js'
 import {
   createWidgetSite,
@@ -78,6 +79,7 @@ export default async function handler(
         res.status(200).json({
           ok: true,
           hostedReady: hostedReady(),
+          tones: listReplyTones(),
           suites: listBenchSuiteSummaries().map((s) => ({
             ...s,
             agent: byName.get(s.agentName.toLowerCase()) ?? null,
@@ -89,6 +91,7 @@ export default async function handler(
       res.status(200).json({
         ok: true,
         hostedReady: hostedReady(),
+        tones: listReplyTones(),
         agents: agents.map(publicAgentShape),
       })
       return
@@ -121,6 +124,7 @@ export default async function handler(
         replyPolicy?: string
         knowledge?: string
         systemPrompt?: string
+        replyTone?: string
         enabled?: boolean
       }
       const name = String(body.name ?? '').trim()
@@ -151,6 +155,9 @@ export default async function handler(
           replyPolicy: body.replyPolicy as ReplyPolicy | undefined,
           knowledge: body.knowledge,
           systemPrompt: body.systemPrompt,
+          replyTone: body.replyTone
+            ? parseReplyTone(body.replyTone)
+            : undefined,
           enabled: body.enabled,
         })
         res.status(201).json({ ok: true, agent: publicAgentShape(agent) })
@@ -356,8 +363,14 @@ export default async function handler(
         visitorName?: string
         /** Second z.ai call: score quality / leak / policy. */
         grade?: boolean
+        /** Optional tone override for this dry-run only. */
+        tone?: string
       }
       const wantGrade = body.grade === true
+      const toneOverride =
+        typeof body.tone === 'string' && body.tone.trim()
+          ? parseReplyTone(body.tone)
+          : undefined
       const suite =
         (body.suiteKey ? getBenchSuite(body.suiteKey) : null) ||
         getBenchSuiteByAgentName(agent.name)
@@ -380,6 +393,7 @@ export default async function handler(
         }
         const dialogueResult = await runMockDialogue(agent, dialogue, {
           grade: wantGrade,
+          tone: toneOverride,
         })
         res.status(200).json({
           ok: true,
@@ -517,6 +531,7 @@ export default async function handler(
         mode?: string
         knowledge?: string
         systemPrompt?: string
+        replyTone?: string
         followupPolicy?: string
       }
       let replyPolicy: ReplyPolicy | undefined
@@ -530,6 +545,13 @@ export default async function handler(
       }
       if (body.mode !== undefined && !VALID_MODE.has(body.mode)) {
         res.status(400).json({ ok: false, error: 'mode inválido' })
+        return
+      }
+      if (
+        body.replyTone !== undefined &&
+        !(REPLY_TONES as readonly string[]).includes(body.replyTone)
+      ) {
+        res.status(400).json({ ok: false, error: 'replyTone inválido' })
         return
       }
       if (
@@ -559,6 +581,10 @@ export default async function handler(
               : undefined,
           knowledge: body.knowledge,
           systemPrompt: body.systemPrompt,
+          replyTone:
+            body.replyTone !== undefined
+              ? parseReplyTone(body.replyTone)
+              : undefined,
           followupPolicy:
             body.followupPolicy === 'off' ||
             body.followupPolicy === 'ask_me' ||

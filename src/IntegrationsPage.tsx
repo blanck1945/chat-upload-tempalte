@@ -13,6 +13,13 @@ type AgentRow = {
   mode: AgentMode
   knowledge: string
   systemPrompt: string
+  replyTone?: string
+}
+
+type ToneMeta = {
+  id: string
+  label: string
+  blurb: string
 }
 
 type Props = {
@@ -46,10 +53,14 @@ export function IntegrationsPage({ user, onLogout, onGoChat }: Props) {
   const [newName, setNewName] = useState('')
   const [newPurpose, setNewPurpose] = useState('')
   const [newContext, setNewContext] = useState('')
+  const [newTone, setNewTone] = useState('natural')
   const [creating, setCreating] = useState(false)
 
+  const [tones, setTones] = useState<ToneMeta[]>([])
   const [ctxDraft, setCtxDraft] = useState('')
   const [purposeDraft, setPurposeDraft] = useState('')
+  const [toneDraft, setToneDraft] = useState('natural')
+  const [styleDraft, setStyleDraft] = useState('')
   const [saving, setSaving] = useState(false)
 
   const load = useCallback(async () => {
@@ -60,12 +71,14 @@ export function IntegrationsPage({ user, onLogout, onGoChat }: Props) {
       const data = (await res.json()) as {
         ok?: boolean
         agents?: AgentRow[]
+        tones?: ToneMeta[]
         error?: string
       }
       if (!res.ok || !data.ok || !data.agents) {
         throw new Error(data.error || 'No se pudieron cargar integraciones')
       }
       setAgents(data.agents)
+      if (data.tones?.length) setTones(data.tones)
       setSelectedId((prev) => {
         if (prev && data.agents!.some((a) => a.id === prev)) return prev
         return data.agents![0]?.id ?? null
@@ -87,11 +100,21 @@ export function IntegrationsPage({ user, onLogout, onGoChat }: Props) {
     if (!selected) {
       setCtxDraft('')
       setPurposeDraft('')
+      setToneDraft('natural')
+      setStyleDraft('')
       return
     }
     setCtxDraft(selected.knowledge ?? '')
     setPurposeDraft(selected.description ?? '')
-  }, [selected?.id, selected?.knowledge, selected?.description])
+    setToneDraft(selected.replyTone || 'natural')
+    setStyleDraft(selected.systemPrompt ?? '')
+  }, [
+    selected?.id,
+    selected?.knowledge,
+    selected?.description,
+    selected?.replyTone,
+    selected?.systemPrompt,
+  ])
 
   async function patch(
     id: string,
@@ -136,8 +159,9 @@ export function IntegrationsPage({ user, onLogout, onGoChat }: Props) {
           replyPolicy: 'mention',
           enabled: true,
           knowledge: newContext.trim(),
+          replyTone: newTone,
           systemPrompt:
-            'Tono formal y educado. Respondé solo con la base de conocimiento. No inventes datos.',
+            'Respondé solo con la base de conocimiento. No inventes datos. Ante ofertas de precio menores al publicado, pedí OK al dueño (gap) sin revelar mínimos internos.',
         }),
       })
       const data = (await res.json()) as {
@@ -151,6 +175,7 @@ export function IntegrationsPage({ user, onLogout, onGoChat }: Props) {
       setNewName('')
       setNewPurpose('')
       setNewContext('')
+      setNewTone('natural')
       await load()
       setSelectedId(data.agent.id)
     } catch (e) {
@@ -168,6 +193,8 @@ export function IntegrationsPage({ user, onLogout, onGoChat }: Props) {
       await patch(selected.id, {
         description: purposeDraft.trim(),
         knowledge: ctxDraft,
+        replyTone: toneDraft,
+        systemPrompt: styleDraft,
       })
       await load()
     } catch (e) {
@@ -247,6 +274,27 @@ export function IntegrationsPage({ user, onLogout, onGoChat }: Props) {
               placeholder="Pegá acá el texto de la publicación, medidas, precio, estado, entrega…"
             />
           </label>
+          <div className="integ-field">
+            <span>Tono de respuesta</span>
+            <div className="integ-tone-row">
+              {(tones.length
+                ? tones
+                : [{ id: 'natural', label: 'Natural', blurb: '' }]
+              ).map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  className={
+                    newTone === t.id ? 'integ-tone on' : 'integ-tone'
+                  }
+                  title={t.blurb}
+                  onClick={() => setNewTone(t.id)}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          </div>
           <button
             type="button"
             className="integ-primary"
@@ -319,8 +367,46 @@ export function IntegrationsPage({ user, onLogout, onGoChat }: Props) {
                 <textarea
                   value={ctxDraft}
                   onChange={(e) => setCtxDraft(e.target.value)}
-                  rows={12}
+                  rows={10}
                   placeholder="Actualizá el knowledge: ficha, FAQs, lo que no debe inventar…"
+                />
+              </label>
+              <div className="integ-field">
+                <span>Tono / actitud</span>
+                <p className="integ-hint">
+                  Cambia cómo habla el bot sin tocar los hechos del contexto.
+                </p>
+                <div className="integ-tone-row">
+                  {(tones.length
+                    ? tones
+                    : [{ id: 'natural', label: 'Natural', blurb: '' }]
+                  ).map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      className={
+                        toneDraft === t.id ? 'integ-tone on' : 'integ-tone'
+                      }
+                      title={t.blurb}
+                      onClick={() => setToneDraft(t.id)}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+                {tones.find((t) => t.id === toneDraft)?.blurb ? (
+                  <p className="integ-muted">
+                    {tones.find((t) => t.id === toneDraft)?.blurb}
+                  </p>
+                ) : null}
+              </div>
+              <label className="integ-field">
+                Instrucciones extra (opcional)
+                <textarea
+                  value={styleDraft}
+                  onChange={(e) => setStyleDraft(e.target.value)}
+                  rows={4}
+                  placeholder="Ej.: no ofrezcas descuentos; pedí barrio antes de coordinar visita; firmate como Nico…"
                 />
               </label>
               <button
@@ -329,7 +415,7 @@ export function IntegrationsPage({ user, onLogout, onGoChat }: Props) {
                 disabled={saving}
                 onClick={() => void saveSelected()}
               >
-                {saving ? 'Guardando…' : 'Guardar contexto'}
+                {saving ? 'Guardando…' : 'Guardar personalización'}
               </button>
             </>
           ) : (

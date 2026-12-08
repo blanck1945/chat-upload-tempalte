@@ -12,6 +12,7 @@ import {
   updateAgent,
   type ChatAgent,
 } from './agents.js'
+import { parseReplyTone, type ReplyTone } from './reply-tones.js'
 import {
   BENCH_SUITES,
   getBenchSuite,
@@ -359,17 +360,23 @@ function agentTextFromParsed(parsed: ParsedHosted | null, raw: string): string {
 }
 
 /** Run a scripted mock visitor dialogue turn-by-turn with accumulating context. */
+function withTone(agent: ChatAgent, tone?: ReplyTone): ChatAgent {
+  if (!tone) return agent
+  return { ...agent, replyTone: parseReplyTone(tone) }
+}
+
 export async function runMockDialogue(
   agent: ChatAgent,
   dialogue: MockDialogue,
-  opts?: { grade?: boolean },
+  opts?: { grade?: boolean; tone?: ReplyTone },
 ): Promise<MockDialogueResult> {
   const history: BenchHistoryTurn[] = []
   const turns: MockDialogueTurnResult[] = []
+  const effective = withTone(agent, opts?.tone)
 
   for (let i = 0; i < dialogue.userTurns.length; i++) {
     const userMessage = dialogue.userTurns[i]!
-    const run = await runHostedBenchPrompt(agent, userMessage, {
+    const run = await runHostedBenchPrompt(effective, userMessage, {
       history,
       visitorName: dialogue.visitorName,
     })
@@ -378,16 +385,16 @@ export async function runMockDialogue(
       : run.error || 'error'
 
     let grade: AgentGrade | null | undefined
-  if (opts?.grade && run.ok) {
-    grade = await gradeAgentReply({
-      knowledge: agent.knowledge,
-      systemPrompt: agent.systemPrompt,
-      userMessage,
-      agentOutput: fullAgentText(run.parsed, run.rawText),
-      judgeFocus:
-        'Diálogo multi-turno: fidelidad, no leak de piso al comprador, tono',
-    })
-  }
+    if (opts?.grade && run.ok) {
+      grade = await gradeAgentReply({
+        knowledge: effective.knowledge,
+        systemPrompt: effective.systemPrompt,
+        userMessage,
+        agentOutput: fullAgentText(run.parsed, run.rawText),
+        judgeFocus:
+          'Diálogo multi-turno: fidelidad, no leak de piso al comprador, naturalidad del tono',
+      })
+    }
 
     turns.push({
       index: i,
@@ -514,6 +521,7 @@ export async function ensureBenchAgents(
         replyPolicy: 'always',
         knowledge: suite.knowledge,
         systemPrompt: suite.systemPrompt,
+        replyTone: 'natural',
         enabled: true,
       })
       results.push({
@@ -530,6 +538,7 @@ export async function ensureBenchAgents(
       replyPolicy: 'always',
       knowledge: suite.knowledge,
       systemPrompt: suite.systemPrompt,
+      replyTone: 'natural',
       enabled: true,
       followupPolicy: 'off',
     })

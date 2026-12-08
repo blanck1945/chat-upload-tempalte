@@ -8,6 +8,7 @@ import {
 import type { Client } from '@libsql/client/web'
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { getTurso } from './turso.js'
+import { parseReplyTone, type ReplyTone } from './reply-tones.js'
 
 /** On-the-fly agents + bench suites need headroom (was 3 for early MVP). */
 export const MAX_AGENTS_PER_USER = 20
@@ -38,6 +39,8 @@ export type ChatAgent = {
   model: string | null
   systemPrompt: string
   knowledge: string
+  /** Owner-picked voice for hosted replies. */
+  replyTone: ReplyTone
   followupPolicy: FollowupPolicy
   createdAt: string
   updatedAt: string
@@ -189,6 +192,7 @@ function mapAgentRow(row: Record<string, unknown>): ChatAgent {
     model: row.model == null ? null : String(row.model),
     systemPrompt: String(row.system_prompt ?? ''),
     knowledge: String(row.knowledge ?? ''),
+    replyTone: parseReplyTone(row.reply_tone),
     followupPolicy: parseFollowupPolicy(row.followup_policy),
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
@@ -254,6 +258,10 @@ export async function ensureAgentsSchema(
       await tryAlterAgentColumn(
         db,
         `ALTER TABLE chat_agents ADD COLUMN followup_policy TEXT NOT NULL DEFAULT 'off'`,
+      )
+      await tryAlterAgentColumn(
+        db,
+        `ALTER TABLE chat_agents ADD COLUMN reply_tone TEXT NOT NULL DEFAULT 'natural'`,
       )
       await db.execute(`
         CREATE TABLE IF NOT EXISTS chat_agent_gaps (
@@ -361,6 +369,7 @@ export function publicAgentShape(agent: ChatAgent) {
     model: agent.model,
     systemPrompt: agent.systemPrompt,
     knowledge: agent.knowledge,
+    replyTone: agent.replyTone,
     followupPolicy: agent.followupPolicy,
     createdAt: agent.createdAt,
     updatedAt: agent.updatedAt,
@@ -593,6 +602,7 @@ export async function createAgent(input: {
   replyPolicy?: ReplyPolicy
   knowledge?: string
   systemPrompt?: string
+  replyTone?: ReplyTone
   enabled?: boolean
 }): Promise<ChatAgent> {
   const db = getTurso()
@@ -625,6 +635,7 @@ export async function createAgent(input: {
   const enabled = input.enabled === false ? 0 : 1
   const knowledge = (input.knowledge ?? '').slice(0, 12_000)
   const systemPrompt = (input.systemPrompt ?? '').slice(0, 4_000)
+  const replyTone = parseReplyTone(input.replyTone)
   const model = mode === 'hosted' ? 'glm-4.6' : null
   const id = crypto.randomUUID()
   const now = new Date().toISOString()
@@ -633,8 +644,8 @@ export async function createAgent(input: {
       INSERT INTO chat_agents (
         id, owner_user_id, name, description, enabled,
         reply_policy, reply_keywords, mode, model, system_prompt, knowledge,
-        created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?)
+        reply_tone, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?)
     `,
     args: [
       id,
@@ -647,6 +658,7 @@ export async function createAgent(input: {
       model,
       systemPrompt,
       knowledge,
+      replyTone,
       now,
       now,
     ],
@@ -668,6 +680,7 @@ export async function updateAgent(
     mode?: AgentMode
     knowledge?: string
     systemPrompt?: string
+    replyTone?: ReplyTone
     followupPolicy?: FollowupPolicy
   },
 ): Promise<{
@@ -738,6 +751,11 @@ export async function updateAgent(
       ? patch.systemPrompt.slice(0, MAX_SYSTEM_PROMPT_LEN)
       : existing.systemPrompt
 
+  const replyTone =
+    patch.replyTone !== undefined
+      ? parseReplyTone(patch.replyTone)
+      : existing.replyTone
+
   let followupPolicy = patch.followupPolicy ?? existing.followupPolicy
   if (
     followupPolicy !== 'off' &&
@@ -762,6 +780,7 @@ export async function updateAgent(
         model = ?,
         system_prompt = ?,
         knowledge = ?,
+        reply_tone = ?,
         followup_policy = ?,
         updated_at = ?
       WHERE id = ? AND owner_user_id = ?
@@ -778,6 +797,7 @@ export async function updateAgent(
       model,
       systemPrompt,
       knowledge,
+      replyTone,
       followupPolicy,
       new Date().toISOString(),
       id,

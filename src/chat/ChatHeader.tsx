@@ -10,6 +10,7 @@ type Props = {
   onOpenAgents?: () => void
   onOpenIntegrations?: () => void
   onOpenPerf?: () => void
+  onOpenClaimed?: () => void
   onUsernameSaved: (username: string | null) => void
 }
 
@@ -28,6 +29,7 @@ export function ChatHeader({
   onOpenAgents,
   onOpenIntegrations,
   onOpenPerf,
+  onOpenClaimed,
   onUsernameSaved,
 }: Props) {
   const [aliasOpen, setAliasOpen] = useState(false)
@@ -124,6 +126,17 @@ export function ChatHeader({
           >
             <span className="btn-label-full">Perf</span>
             <span className="btn-label-short">Perf</span>
+          </button>
+        ) : null}
+        {onOpenClaimed ? (
+          <button
+            type="button"
+            className="btn-agents btn-agents-secondary"
+            onClick={onOpenClaimed}
+            title="Chats de visitante vinculados a tu cuenta"
+          >
+            <span className="btn-label-full">Mis chats</span>
+            <span className="btn-label-short">Chats</span>
           </button>
         ) : null}
         <div className="user-alias-wrap">

@@ -134,17 +134,56 @@ La site key va en el **fragmento** (`#`), no en `?query=` (evita logs y Referer)
 
 ---
 
-## 5. Chat único por visitante y bandeja del dueño
+## 5. Identidad del visitante: hash + cuenta Bridge para persistir
 
-Cada visitante (sin cuenta Bridge) habla a través del widget o del link
-`https://…/widget.html#key=canal_wk_…`. El script genera un `threadId` (UUID)
-la primera vez y lo guarda en `localStorage`, **scopeado por sitio**
-(`bridge_widget_thread:<siteId>`) — así dos sitios/agentes distintos en el
-mismo navegador nunca comparten thread, y rotar el secreto del sitio no
-"huérfana" el thread del visitante (el `siteId` no cambia).
+**Regla del producto:** personas distintas = threads distintos; el chat se
+crea on the fly; sin cuenta, perder el link es perder el chat.
 
-El dueño ve y responde esas conversaciones **desde Bridge**, sin mezclarlas
-con el chat General ni con otros visitantes:
+- **Identidad anónima = `chat=<uuid>` en el hash de `widget.html`:**
+  `https://…/widget.html#key=canal_wk_…&chat=<uuid>`. Si entrás sin `chat`,
+  `widget.html` mintea un UUID y reescribe el hash (`history.replaceState`,
+  o `location.replace` si el navegador no soporta `replaceState`) — así un
+  reload con la misma URL mantiene el mismo chat.
+- El script (`bridge-widget.js`) toma ese `chat` vía `data-chat-id` (que
+  `widget.html` le pasa) y lo persiste en `localStorage`, **scopeado por
+  sitio** (`bridge_widget_thread:<siteId>`) — así dos sitios/agentes
+  distintos en el mismo navegador nunca comparten thread, y rotar el
+  secreto del sitio no "huérfana" el thread del visitante (el `siteId` no
+  cambia). Sin `data-chat-id` (embed normal en un sitio externo, sin
+  `widget.html`), usa ese mismo `localStorage`; si está vacío, mintea un
+  UUID ahí.
+- **Perder el hash (o el `localStorage`) sin cuenta Bridge → chat nuevo.**
+  No hay recuperación: es la contrapartida de no pedir login para chatear.
+- El panel del widget muestra dos botones y un aviso:
+  - **Nuevo** — mintea otro `chat` (abandona el actual), limpia los
+    mensajes en pantalla, actualiza `localStorage` y (si corresponde) el
+    hash.
+  - **Link** — copia la URL completa con `key` + `chat` al portapapeles
+    (si está corriendo en `widget.html`, copia la URL actual; si no,
+    `<base>/widget.html#key=…&chat=…`). Guardar ese link **es** la única
+    forma de volver sin cuenta.
+  - Aviso: *"Sin cuenta Bridge, guardá el link. Si lo perdés, empezás de
+    cero."*
+- **Cuenta Bridge → reclamar (`claim`) el thread:** si el visitante tiene
+  sesión de Bridge abierta en la misma pestaña/origen que `widget.html`, el
+  widget intenta un `claim` silencioso (`POST widget/claim`, Bearer site key
+  + cookie de sesión) apenas carga y de nuevo al tocar **Nuevo**. Si
+  funciona, el aviso cambia a *"Vinculado con tu cuenta Bridge…"*.
+
+### "Mis chats guardados" en Bridge
+
+Header del chat → botón **Mis chats**: lista los threads que esa cuenta
+reclamó (`GET widget/mine`, cookie de sesión, sin site key — una cuenta
+puede reclamar threads de varios sitios/agentes distintos). El servidor
+solo guarda `site_id` + `thread_id` + `claimed_user_id` — **nunca** el
+secreto del sitio, así que no puede reconstruir un link abrible por sí
+solo. El botón **Abrir** solo aparece si ese mismo navegador hizo el claim
+(el widget guarda el link completo en `localStorage` → `bridge_claimed_links`,
+mismo origen que la app de Bridge); en otro navegador/perfil se ve el
+thread en la lista pero sin link.
+
+El dueño del agente (owner) ve y responde esas conversaciones **desde
+Bridge**, sin mezclarlas con el chat General ni con otros visitantes:
 
 1. Entrá a Bridge → abrí el room del agente (chip `@nombre-agente`).
 2. En el sub-selector **"Este agente" / "Visitantes"**, elegí **Visitantes**.
@@ -167,9 +206,19 @@ Header: `Authorization: Bearer canal_wk_…`
 | GET | `widget/me` | — → nombre agente + CTA |
 | GET | `widget/messages` | `thread=<uuid>&limit=40` |
 | POST | `widget/messages` | `{ "threadId": "<uuid>", "body": "…" }` |
+| POST | `widget/claim` | `{ "threadId": "<uuid>" }` + **cookie de sesión Bridge** (dual auth: site key identifica el sitio, cookie identifica qué cuenta reclama) |
 
 El `threadId` lo genera el cliente (UUID) y lo guarda en `localStorage`
 (`bridge_widget_thread:<siteId>`, ver sección 5).
+
+`widget/claim` requiere que el visitante esté logueado en Bridge en el
+**mismo origen** (la cookie no viaja entre orígenes distintos); por eso
+solo se intenta desde `widget.html`, nunca desde un embed en un sitio
+externo. Devuelve 409 si el thread ya está reclamado por otra cuenta.
+
+`GET widget/mine` (solo cookie de sesión, sin site key) → threads
+reclamados por la cuenta logueada, con `siteName`/`agentName`/`lastAt` —
+es lo que alimenta "Mis chats guardados" en Bridge.
 
 Para la bandeja del dueño (misma API, con cookie de sesión en vez de site
 key): `GET/POST /api/agents?id=<agentId>&action=widget-threads|widget-thread-messages&siteId=…`.

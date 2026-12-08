@@ -74,6 +74,31 @@
     return id
   }
 
+  // `data-chat-id` (set by widget.html from the URL hash) wins over
+  // localStorage, and is written back so future loads without the hash
+  // (e.g. a bare embed) still resolve the same anonymous thread.
+  function resolveThreadId(opts) {
+    if (opts.chatId) {
+      try {
+        localStorage.setItem(storageKeyFor(opts.key), opts.chatId)
+      } catch {
+        /* ignore */
+      }
+      return opts.chatId
+    }
+    return threadId(opts.key)
+  }
+
+  // Keeps widget.html's `#key=…&chat=…` in sync when minting/switching chats
+  // so a reload or a link copied right after still resolves the same thread.
+  function syncHashChat(key, chat) {
+    if (!history.replaceState) return
+    const next = '#key=' + encodeURIComponent(key) + '&chat=' + chat
+    if (location.hash !== next) {
+      history.replaceState(null, '', location.pathname + location.search + next)
+    }
+  }
+
   function authHeaders(key) {
     return {
       Authorization: 'Bearer ' + key,
@@ -128,6 +153,9 @@
 .bw-close:hover{opacity:1;background:var(--bw-agent)}
 .bw-cta{font-size:12px;color:var(--bw-cta);text-decoration:none;white-space:nowrap}
 .bw-cta:hover{text-decoration:underline}
+.bw-action{font-size:12px;padding:4px 8px;border:1px solid var(--bw-line);border-radius:6px;background:transparent;color:inherit;cursor:pointer;white-space:nowrap}
+.bw-action:hover{background:var(--bw-agent)}
+.bw-hint{margin:0;padding:6px 12px;font-size:11px;opacity:.65;border-bottom:1px solid var(--bw-line)}
 .bw-msgs{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px}
 .bw-msg{max-width:88%;padding:8px 10px;border-radius:10px;word-break:break-word}
 .bw-msg--visitor{align-self:flex-end;background:var(--bw-visitor);color:var(--bw-panel)}
@@ -243,6 +271,20 @@
     const headActions = document.createElement('div')
     headActions.className = 'bw-head-actions'
 
+    const newBtn = document.createElement('button')
+    newBtn.type = 'button'
+    newBtn.className = 'bw-action'
+    newBtn.textContent = 'Nuevo'
+    newBtn.title = 'Empezar un chat nuevo (se pierde el actual sin cuenta Bridge)'
+    headActions.appendChild(newBtn)
+
+    const linkBtn = document.createElement('button')
+    linkBtn.type = 'button'
+    linkBtn.className = 'bw-action'
+    linkBtn.textContent = 'Link'
+    linkBtn.title = 'Copiar el link de este chat'
+    headActions.appendChild(linkBtn)
+
     let cta = null
     if (!opts.hideCta) {
       cta = document.createElement('a')
@@ -265,6 +307,9 @@
 
     header.appendChild(headActions)
 
+    const hint = document.createElement('p')
+    hint.className = 'bw-hint'
+
     const errBox = document.createElement('div')
     errBox.className = 'bw-err'
     errBox.hidden = true
@@ -285,6 +330,7 @@
     foot.appendChild(send)
 
     root.appendChild(header)
+    root.appendChild(hint)
     root.appendChild(errBox)
     root.appendChild(msgs)
     root.appendChild(foot)
@@ -468,9 +514,106 @@
       })
     }
 
-    const tid = threadId(opts.key)
+    let tid = resolveThreadId(opts)
     let pollTimer = null
     let sending = false
+    let claimed = false
+
+    function updateHint() {
+      hint.textContent = claimed
+        ? 'Vinculado con tu cuenta Bridge — no necesitás guardar el link.'
+        : 'Sin cuenta Bridge, guardá el link. Si lo perdés, empezás de cero.'
+    }
+    updateHint()
+
+    function chatLinkUrl() {
+      const params =
+        'key=' + encodeURIComponent(opts.key) + '&chat=' + encodeURIComponent(tid)
+      // On widget.html itself, reuse its own location (preserves any extra
+      // query/path); otherwise point to the canonical standalone page.
+      if (opts.syncHash) {
+        return location.origin + location.pathname + '#' + params
+      }
+      return opts.base + '/widget.html#' + params
+    }
+
+    async function copyLink() {
+      const url = chatLinkUrl()
+      try {
+        await navigator.clipboard.writeText(url)
+      } catch {
+        window.prompt('Copiá este link para no perder tu chat:', url)
+        return
+      }
+      const prev = linkBtn.textContent
+      linkBtn.textContent = 'Copiado ✓'
+      setTimeout(() => {
+        linkBtn.textContent = prev
+      }, 1400)
+    }
+
+    // The server only stores the claim (site_id/thread_id/user_id) — it
+    // never sees the site *secret*, so it can't hand back an openable link
+    // later. Bridge's own UI ("Mis chats guardados") reads this shared
+    // localStorage map (same origin) to offer an "Abrir" button for claims
+    // made from this same browser.
+    function rememberClaimedLink() {
+      try {
+        const m = SITE_KEY_PARSE.exec(opts.key || '')
+        if (!m) return
+        const mapKey = 'bridge_claimed_links'
+        const raw = localStorage.getItem(mapKey)
+        const map = raw ? JSON.parse(raw) : {}
+        map[m[1] + ':' + tid] = chatLinkUrl()
+        localStorage.setItem(mapKey, JSON.stringify(map))
+      } catch {
+        /* ignore */
+      }
+    }
+
+    async function attemptClaim() {
+      // Claim needs the Bridge session cookie on the *same* origin as the
+      // API — only meaningful when running on widget.html itself (the
+      // visitor may be logged into Bridge in that same tab/browser).
+      if (!opts.syncHash) return
+      try {
+        const res = await fetch(opts.base + '/api/v1?path=widget/claim', {
+          method: 'POST',
+          credentials: 'include',
+          headers: authHeaders(opts.key),
+          body: JSON.stringify({ threadId: tid }),
+        })
+        if (!res.ok) return
+        const data = await res.json().catch(() => ({}))
+        if (data && data.ok) {
+          claimed = true
+          updateHint()
+          rememberClaimedLink()
+        }
+      } catch {
+        /* sin sesión Bridge o sin red: el chat sigue anónimo */
+      }
+    }
+
+    function newChat() {
+      if (sending) return
+      tid = uuid()
+      try {
+        localStorage.setItem(storageKeyFor(opts.key), tid)
+      } catch {
+        /* ignore */
+      }
+      if (opts.syncHash) syncHashChat(opts.key, tid)
+      claimed = false
+      updateHint()
+      showErr('')
+      renderMessages([])
+      void poll()
+      void attemptClaim()
+    }
+
+    newBtn.addEventListener('click', () => newChat())
+    linkBtn.addEventListener('click', () => void copyLink())
 
     function showErr(msg) {
       if (!msg) {
@@ -602,6 +745,7 @@
         await fetchMe()
         await poll()
         pollTimer = setInterval(poll, 5000)
+        void attemptClaim()
       } catch (e) {
         showErr(e instanceof Error ? e.message : String(e))
       }
@@ -627,6 +771,12 @@
   const theme = ((el && el.getAttribute('data-theme')) || '').trim().toLowerCase()
   const hideCta = el && el.getAttribute('data-hide-cta') === '1'
   const wantLauncher = el && el.getAttribute('data-launcher') === '1'
+  const chatId = (el && el.getAttribute('data-chat-id')) || ''
+  // "Running inside widget.html" — keeps `#chat=` in sync and lets Link copy
+  // the current page's URL instead of a separate standalone link.
+  const syncHash =
+    Boolean(el && el.getAttribute('data-sync-hash') === '1') ||
+    (el && el.getAttribute('data-target')) === 'bridge-widget-frame'
 
   const targetId = (el && el.getAttribute('data-target')) || ''
   let target = targetId ? document.getElementById(targetId) : null
@@ -651,5 +801,5 @@
       'position:fixed;bottom:16px;right:16px;width:min(360px,calc(100vw - 32px));height:420px;z-index:99999'
   }
 
-  mount(target, { key, base, theme, hideCta, launcher })
+  mount(target, { key, base, theme, hideCta, launcher, chatId, syncHash })
 })()

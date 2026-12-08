@@ -6,6 +6,7 @@ import {
   requireAgentAuth,
 } from '../lib/agents.js'
 import { applyCors } from '../lib/cors.js'
+import { requireUser } from '../lib/auth.js'
 import {
   agentRoomId,
   countAgentWritesLastMinute,
@@ -18,12 +19,16 @@ import {
 } from '../lib/turso.js'
 import { GLOBAL_AGENT_WRITES_PER_MIN as GLOBAL_CAP } from '../lib/agents.js'
 import {
+  claimWidgetThread,
+  listClaimedWidgetThreads,
   listWidgetMessages,
   publicWidgetMessage,
   requireWidgetSite,
   sanitizeCtaUrl,
 } from '../lib/widget.js'
 import { postVisitorWidgetMessage } from '../lib/widget-hosted.js'
+
+const WIDGET_THREAD_ID_RE = /^[0-9a-f-]{36}$/i
 
 function applyMachineCors(
   req: VercelRequest,
@@ -112,6 +117,42 @@ export default async function handler(
           ctaUrl,
           ctaLabel: auth.site.ctaLabel,
         })
+        return
+      }
+
+      // Bridge account claims the visitor's current thread so it survives a
+      // lost hash/localStorage. Dual auth: Bearer site key identifies the
+      // site/thread; the session cookie identifies *which* Bridge account is
+      // claiming (the visitor, not the agent owner — same origin only).
+      if (widgetSub === 'claim' && req.method === 'POST') {
+        const auth = await requireWidgetSite(req, res, 'widget_write')
+        if (!auth) return
+        const user = await requireUser(req, res)
+        if (!user) return
+        const payload = (req.body ?? {}) as { threadId?: string }
+        const threadId = String(payload.threadId ?? '').trim()
+        if (!threadId || !WIDGET_THREAD_ID_RE.test(threadId)) {
+          res.status(400).json({ ok: false, error: 'threadId inválido' })
+          return
+        }
+        const claimed = await claimWidgetThread(auth.site.id, threadId, user.id)
+        if (!claimed) {
+          res
+            .status(409)
+            .json({ ok: false, error: 'Ya vinculado a otra cuenta Bridge' })
+          return
+        }
+        res.status(200).json({ ok: true })
+        return
+      }
+
+      // Bridge account's own claimed threads — cookie only (no site key: a
+      // visitor may have claimed threads across several sites/agents).
+      if (widgetSub === 'mine' && req.method === 'GET') {
+        const user = await requireUser(req, res)
+        if (!user) return
+        const threads = await listClaimedWidgetThreads(user.id)
+        res.status(200).json({ ok: true, threads })
         return
       }
 

@@ -30,19 +30,33 @@
     <div id="bridge-widget-frame"></div>
     <script>
       ;(function () {
-        // Prefer fragment (#key=…) — never put the site key in ?query= (logs/Referer).
-        function readKey() {
+        // Fragment-only identity: #key=canal_wk_…&chat=<uuid> — never put the
+        // site key (or the chat id) in ?query= (logs/Referer).
+        function readHashParams() {
           const hash = (location.hash || '').replace(/^#/, '')
-          if (hash) {
-            const hp = new URLSearchParams(
-              hash.indexOf('=') >= 0 ? hash : 'key=' + hash,
-            )
-            const fromHash = hp.get('key')
-            if (fromHash) return fromHash
-          }
-          return ''
+          if (!hash) return new URLSearchParams()
+          // Back-compat: a bare `#canal_wk_…` with no `=` is just the key.
+          return new URLSearchParams(
+            hash.indexOf('=') >= 0 ? hash : 'key=' + hash,
+          )
         }
-        const key = readKey()
+
+        function uuid() {
+          if (crypto.randomUUID) return crypto.randomUUID()
+          return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(
+            /[xy]/g,
+            (c) => {
+              const r = (Math.random() * 16) | 0
+              const v = c === 'x' ? r : (r & 0x3) | 0x8
+              return v.toString(16)
+            },
+          )
+        }
+
+        const hp = readHashParams()
+        const key = hp.get('key') || ''
+        let chat = hp.get('chat') || ''
+
         const base = location.origin
         if (!key) {
           const p = document.createElement('p')
@@ -52,12 +66,31 @@
           document.body.appendChild(p)
           return
         }
+
+        // No `chat` → mint one and rewrite the hash so a reload (or a saved
+        // link copied *after* this point) keeps the same anonymous thread.
+        if (!chat) {
+          chat = uuid()
+          const next = '#key=' + encodeURIComponent(key) + '&chat=' + chat
+          if (history.replaceState) {
+            history.replaceState(
+              null,
+              '',
+              location.pathname + location.search + next,
+            )
+          } else {
+            location.replace(location.pathname + location.search + next)
+          }
+        }
+
         const s = document.createElement('script')
         s.src = base + '/bridge-widget.js'
         s.async = true
         s.setAttribute('data-site-key', key)
         s.setAttribute('data-api-base', base)
         s.setAttribute('data-target', 'bridge-widget-frame')
+        s.setAttribute('data-chat-id', chat)
+        s.setAttribute('data-sync-hash', '1')
         document.body.appendChild(s)
       })()
     </script>

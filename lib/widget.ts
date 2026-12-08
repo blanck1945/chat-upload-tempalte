@@ -516,6 +516,114 @@ export async function listWidgetMessages(
   return { messages }
 }
 
+/**
+ * Upserts the `chat_widget_threads` tracking row for a visitor thread —
+ * called on every message (visitor or agent) so `last_at` reflects activity
+ * and `claimed_user_id` survives across the thread's lifetime. Safe to call
+ * before a claim exists (inserts with `claimed_user_id = NULL`).
+ */
+export async function touchWidgetThread(
+  siteId: string,
+  threadId: string,
+): Promise<void> {
+  const db = getTurso()
+  await ensureAgentsSchema(db)
+  const now = new Date().toISOString()
+  await db.execute({
+    sql: `
+      INSERT INTO chat_widget_threads (site_id, thread_id, claimed_user_id, created_at, last_at)
+      VALUES (?, ?, NULL, ?, ?)
+      ON CONFLICT (site_id, thread_id) DO UPDATE SET last_at = excluded.last_at
+    `,
+    args: [siteId, threadId, now, now],
+  })
+}
+
+/**
+ * Bridge account claims a visitor thread so it survives a lost hash/
+ * localStorage. Idempotent for the same user; fails (returns `false`) if
+ * another account already claimed this thread.
+ */
+export async function claimWidgetThread(
+  siteId: string,
+  threadId: string,
+  userId: string,
+): Promise<boolean> {
+  const db = getTurso()
+  await ensureAgentsSchema(db)
+  const now = new Date().toISOString()
+  await db.execute({
+    sql: `
+      INSERT INTO chat_widget_threads (site_id, thread_id, claimed_user_id, created_at, last_at)
+      VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT (site_id, thread_id) DO UPDATE SET
+        claimed_user_id = CASE
+          WHEN claimed_user_id IS NULL OR claimed_user_id = excluded.claimed_user_id
+          THEN excluded.claimed_user_id
+          ELSE claimed_user_id
+        END,
+        last_at = excluded.last_at
+    `,
+    args: [siteId, threadId, userId, now, now],
+  })
+  const r = await db.execute({
+    sql: `
+      SELECT claimed_user_id FROM chat_widget_threads
+      WHERE site_id = ? AND thread_id = ?
+      LIMIT 1
+    `,
+    args: [siteId, threadId],
+  })
+  const row = r.rows[0] as Record<string, unknown> | undefined
+  return Boolean(row) && String(row!.claimed_user_id) === userId
+}
+
+export type ClaimedWidgetThread = {
+  siteId: string
+  threadId: string
+  siteName: string
+  agentId: string
+  agentName: string
+  createdAt: string
+  lastAt: string
+}
+
+/** Threads a Bridge user has claimed, newest activity first — for "Mis chats". */
+export async function listClaimedWidgetThreads(
+  userId: string,
+): Promise<ClaimedWidgetThread[]> {
+  const db = getTurso()
+  await ensureAgentsSchema(db)
+  const r = await db.execute({
+    sql: `
+      SELECT
+        t.site_id AS site_id,
+        t.thread_id AS thread_id,
+        t.created_at AS created_at,
+        t.last_at AS last_at,
+        s.name AS site_name,
+        a.id AS agent_id,
+        a.name AS agent_name
+      FROM chat_widget_threads t
+      JOIN chat_widget_sites s ON s.id = t.site_id
+      JOIN chat_agents a ON a.id = s.agent_id
+      WHERE t.claimed_user_id = ?
+      ORDER BY t.last_at DESC
+      LIMIT 200
+    `,
+    args: [userId],
+  })
+  return (r.rows as Array<Record<string, unknown>>).map((row) => ({
+    siteId: String(row.site_id),
+    threadId: String(row.thread_id),
+    siteName: String(row.site_name),
+    agentId: String(row.agent_id),
+    agentName: String(row.agent_name),
+    createdAt: String(row.created_at),
+    lastAt: String(row.last_at),
+  }))
+}
+
 export async function insertWidgetMessage(msg: {
   siteId: string
   threadId: string
@@ -546,6 +654,7 @@ export async function insertWidgetMessage(msg: {
       now,
     ],
   })
+  await touchWidgetThread(msg.siteId, msg.threadId)
   return {
     id,
     siteId: msg.siteId,

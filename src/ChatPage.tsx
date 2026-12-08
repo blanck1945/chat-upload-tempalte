@@ -39,6 +39,7 @@ type Props = {
   onLogout: () => void
   onUserChange: (user: AuthUser) => void
   onOpenIntegrations?: () => void
+  onOpenBenchmarks?: () => void
 }
 
 export function ChatPage({
@@ -46,6 +47,7 @@ export function ChatPage({
   onLogout,
   onUserChange,
   onOpenIntegrations,
+  onOpenBenchmarks,
 }: Props) {
   const userEmail = user.email
   const [messages, setMessages] = useState<ChatMessage[]>([])
@@ -579,6 +581,7 @@ export function ChatPage({
         onLogout={onLogout}
         onOpenAgents={() => setAgentsOpen(true)}
         onOpenIntegrations={onOpenIntegrations}
+        onOpenBenchmarks={onOpenBenchmarks}
         onOpenPerf={() => setPerfOpen(true)}
         onOpenClaimed={() => setClaimedOpen(true)}
         onUsernameSaved={(username) => onUserChange({ ...user, username })}

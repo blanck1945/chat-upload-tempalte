@@ -27,6 +27,14 @@ import {
   publicWidgetSiteShape,
   revokeWidgetSite,
 } from '../lib/widget.js'
+import {
+  ensureBenchAgents,
+  getBenchSuite,
+  getBenchSuiteByAgentName,
+  listBenchSuiteSummaries,
+  runBenchSuiteCases,
+  runHostedBenchPrompt,
+} from '../lib/agent-bench.js'
 
 const THREAD_ID_RE = /^[0-9a-f-]{36}$/i
 
@@ -60,6 +68,21 @@ export default async function handler(
 
   try {
     if (req.method === 'GET' && !agentId) {
+      if (action === 'bench-suites') {
+        const agents = await listAgentsByOwner(user.id)
+        const byName = new Map(
+          agents.map((a) => [a.name.toLowerCase(), publicAgentShape(a)]),
+        )
+        res.status(200).json({
+          ok: true,
+          hostedReady: hostedReady(),
+          suites: listBenchSuiteSummaries().map((s) => ({
+            ...s,
+            agent: byName.get(s.agentName.toLowerCase()) ?? null,
+          })),
+        })
+        return
+      }
       const agents = await listAgentsByOwner(user.id)
       res.status(200).json({
         ok: true,
@@ -70,6 +93,25 @@ export default async function handler(
     }
 
     if (req.method === 'POST' && !agentId) {
+      if (action === 'bench-ensure') {
+        try {
+          const ensured = await ensureBenchAgents(user.id)
+          res.status(200).json({
+            ok: true,
+            hostedReady: hostedReady(),
+            agents: ensured.map((e) => ({
+              suiteKey: e.suiteKey,
+              created: e.created,
+              updated: e.updated,
+              agent: publicAgentShape(e.agent),
+            })),
+          })
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err)
+          res.status(400).json({ ok: false, error: msg })
+        }
+        return
+      }
       const body = (req.body ?? {}) as {
         name?: string
         description?: string
@@ -280,6 +322,76 @@ export default async function handler(
         })
         return
       }
+    }
+
+    if (agentId && action === 'bench-run' && req.method === 'POST') {
+      const agent = await getAgentForOwner(agentId, user.id)
+      if (!agent) {
+        res.status(404).json({ ok: false, error: 'No encontrado' })
+        return
+      }
+      if (agent.mode !== 'hosted') {
+        res.status(400).json({
+          ok: false,
+          error: 'El bench solo corre en agentes hosted',
+        })
+        return
+      }
+      if (!hostedReady()) {
+        res.status(503).json({
+          ok: false,
+          error: 'Z.ai no configurado (ZAI_API_KEY)',
+        })
+        return
+      }
+      const body = (req.body ?? {}) as {
+        suiteKey?: string
+        caseId?: string
+        caseIds?: string[]
+        prompt?: string
+      }
+      // Ad-hoc prompt (owner playground) — still no chat writes.
+      if (typeof body.prompt === 'string' && body.prompt.trim()) {
+        const run = await runHostedBenchPrompt(agent, body.prompt.trim())
+        res.status(200).json({ ok: true, kind: 'ad-hoc', result: run })
+        return
+      }
+      const suite =
+        (body.suiteKey ? getBenchSuite(body.suiteKey) : null) ||
+        getBenchSuiteByAgentName(agent.name)
+      if (!suite) {
+        res.status(400).json({
+          ok: false,
+          error:
+            'Suite no encontrada. Usá bench-ensure o pasá suiteKey/prompt.',
+        })
+        return
+      }
+      const caseIds = body.caseId
+        ? [body.caseId]
+        : Array.isArray(body.caseIds)
+          ? body.caseIds.map(String)
+          : undefined
+      const results = await runBenchSuiteCases(agent, suite, caseIds)
+      const latencies = results.map((r) => r.latencyMs)
+      const totalMs = latencies.reduce((a, b) => a + b, 0)
+      res.status(200).json({
+        ok: true,
+        kind: 'suite',
+        suiteKey: suite.key,
+        agentId: agent.id,
+        agentName: agent.name,
+        summary: {
+          cases: results.length,
+          okCount: results.filter((r) => r.ok).length,
+          softPassCount: results.filter((r) => r.softPass).length,
+          totalMs,
+          avgMs: results.length ? Math.round(totalMs / results.length) : 0,
+          maxMs: latencies.length ? Math.max(...latencies) : 0,
+        },
+        results,
+      })
+      return
     }
 
     if (agentId && action === 'keys') {

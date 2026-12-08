@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { BenchmarksPage } from './BenchmarksPage'
 import { ChatPage } from './ChatPage'
 import { IntegrationsPage } from './IntegrationsPage'
 import { LoginPage } from './LoginPage'
@@ -9,15 +10,18 @@ export type AuthUser = {
   username: string | null
 }
 
-type Route = 'chat' | 'integraciones'
+type Route = 'chat' | 'integraciones' | 'benchmarks'
 
 function routeFromPath(pathname: string): Route {
   if (pathname.startsWith('/integraciones')) return 'integraciones'
+  if (pathname.startsWith('/benchmarks')) return 'benchmarks'
   return 'chat'
 }
 
 function pathForRoute(route: Route): string {
-  return route === 'integraciones' ? '/integraciones' : '/'
+  if (route === 'integraciones') return '/integraciones'
+  if (route === 'benchmarks') return '/benchmarks'
+  return '/'
 }
 
 export function App() {
@@ -123,12 +127,24 @@ export function App() {
     )
   }
 
+  if (route === 'benchmarks') {
+    return (
+      <BenchmarksPage
+        user={user}
+        onLogout={() => void logout()}
+        onGoChat={() => navigate('chat')}
+        onGoIntegraciones={() => navigate('integraciones')}
+      />
+    )
+  }
+
   return (
     <ChatPage
       user={user}
       onLogout={() => void logout()}
       onUserChange={setUser}
       onOpenIntegrations={() => navigate('integraciones')}
+      onOpenBenchmarks={() => navigate('benchmarks')}
     />
   )
 }

@@ -9,7 +9,8 @@ import type { Client } from '@libsql/client/web'
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { getTurso } from './turso.js'
 
-export const MAX_AGENTS_PER_USER = 3
+/** On-the-fly agents + bench suites need headroom (was 3 for early MVP). */
+export const MAX_AGENTS_PER_USER = 20
 export const RATE_READ_PER_MIN = 120
 export const RATE_WRITE_PER_MIN = 20
 export const RATE_HOSTED_PER_MIN = 8

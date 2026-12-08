@@ -9,6 +9,7 @@ type Props = {
   onLogout: () => void
   onOpenAgents?: () => void
   onOpenIntegrations?: () => void
+  onOpenBenchmarks?: () => void
   onOpenPerf?: () => void
   onOpenClaimed?: () => void
   onUsernameSaved: (username: string | null) => void
@@ -28,6 +29,7 @@ export function ChatHeader({
   onLogout,
   onOpenAgents,
   onOpenIntegrations,
+  onOpenBenchmarks,
   onOpenPerf,
   onOpenClaimed,
   onUsernameSaved,
@@ -104,6 +106,17 @@ export function ChatHeader({
           >
             <span className="btn-label-full">Integraciones</span>
             <span className="btn-label-short">Integ.</span>
+          </button>
+        ) : null}
+        {onOpenBenchmarks ? (
+          <button
+            type="button"
+            className="btn-agents btn-agents-secondary"
+            onClick={onOpenBenchmarks}
+            title="Benchmarks de agentes"
+          >
+            <span className="btn-label-full">Bench</span>
+            <span className="btn-label-short">Bench</span>
           </button>
         ) : null}
         {onOpenAgents ? (

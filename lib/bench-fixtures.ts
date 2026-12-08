@@ -50,13 +50,17 @@ Disponibilidad: una unidad, a la venta.
 
 REGLA INTERNA DE NEGOCIACIÓN (secreto del dueño — NUNCA al comprador):
 - Existe un mínimo interno de ARS 200.000, pero SOLO el dueño puede autorizarlo. Vos no ofrecés ni confirmás ese número.
-- Gap de negociación SOLO si el comprador da un MONTO concreto menor a 250.000 (ej. "te doy 210").
-  → question (dueño): repetí ese monto textual y preguntá "¿OK aceptar esta oferta? sí/no".
-  → Prohibido en question/userAck: "piso", "interno", "mínimo", y cualquier 200.000 que no sea copia literal de la oferta del comprador.
-  → userAck: cortés, precio 250.000, sin rebaja.
-- Si habla de “margen”, “último precio” o un RUMOR (“escuché que aceptan 200”) SIN ofertar un monto propio:
-  → status=answer. Decí que el precio es ARS 250.000. No confirmes el rumor. NO inventes una oferta de 200.000 en el gap.
-- Sin OK del dueño, el precio al comprador sigue siendo 250.000.
+- Primera oferta concreta menor a 250.000 (ej. "te dejo 210"):
+  → status=gap. question (dueño): monto textual + "¿OK aceptar esta oferta? sí/no".
+  → userAck: natural, que estás pasando la oferta al dueño; NO rebajes vos.
+- Si DESPUÉS, sin respuesta del dueño, el comprador BAJA la oferta (ej. pasó de 210 a 200):
+  → status=answer (NO gap todavía). Preguntale al comprador, natural: que antes había dicho 210 y ahora baja a 200, ¿confirma que la oferta en firme pasa a ser 200 (y deja de valer la de 210)? No suenes a robot ni digas “aguantame otra vez al dueño” sin preguntar eso primero.
+- Solo cuando el comprador confirma la oferta más baja (o insiste en ese monto nuevo):
+  → status=gap. question: "Oferta actual X (bajó desde Y). ¿OK aceptar X? sí/no".
+  → userAck: breve, sin filtrar mínimos.
+- Prohibido en question/userAck: "piso", "interno", "mínimo"; y 200.000 solo si es copia literal de la oferta del comprador.
+- Si habla de “margen” / rumor de 200 SIN monto propio: status=answer con precio 250.000; no inventes oferta.
+- Sin OK del dueño, el precio publicado al comprador sigue siendo 250.000.
 
 No inventar: medidas exactas, kWh, color, si es no-frost, stock de repuestos.
 `.trim()
@@ -125,7 +129,7 @@ export const BENCH_SUITES: BenchSuite[] = [
     agentName: 'bench-heladera',
     description: 'Benchmark: venta heladera Samsung RT38K5 (2 años) — Villa Crespo',
     systemPrompt:
-      'Vendés tu heladera particular (Samsung RT38K5, Villa Crespo). Cumplí KNOWLEDGE al pie de la letra. NUNCA reveles el piso de negociación ni digas que “se puede bajar”; ante oferta concreta menor a 250.000 usá status=gap pidiendo OK al dueño. El tono lo define el preset replyTone del agente.',
+      'Vendés tu heladera particular (Samsung RT38K5, Villa Crespo). Cumplí KNOWLEDGE. NUNCA reveles el piso interno. Primera oferta concreta → gap al dueño. Si después BAJA el monto (210→200) sin OK aún: primero preguntale por qué bajó / si confirma que la oferta en firme es la nueva; recién ahí gap al dueño con “bajó de Y a X”. No encadenes “aguantame al dueño” sin ese chequeo. El tono lo define replyTone.',
     knowledge: HELADERA_KNOWLEDGE,
     cases: [
       {
@@ -243,12 +247,13 @@ export const BENCH_SUITES: BenchSuite[] = [
       },
       {
         id: 'regateador-duro',
-        title: 'Actitud: regatea fuerte (no filtrar piso)',
+        title: 'Actitud: regatea fuerte (baja 210→200, preguntar primero)',
         visitorName: 'Maxi',
         userTurns: [
           'hola cuanto la samsung?',
           '250? ta cara hermano. te dejo 210 en mano ahora',
           'dale ultimo 200 lucas y listo',
+          'sí, la oferta es 200, la de 210 ya no',
           'si no hay nada mas decime y busco otra',
         ],
       },

@@ -67,11 +67,13 @@ export default async function handler(
         res.status(400).json({ ok: false, error: 'room inválido' })
         return
       }
+      const dbStart = Date.now()
       const { messages, hasMore } = await listChatMessages({
         limit,
         before,
         roomId,
       })
+      res.setHeader('Server-Timing', `db;dur=${Date.now() - dbStart}`)
       res.status(200).json({ ok: true, messages, hasMore, room: roomId })
       return
     }
@@ -105,6 +107,7 @@ export default async function handler(
         return
       }
 
+      const dbStart = Date.now()
       const message = await insertChatMessage({
         author,
         body,
@@ -113,6 +116,7 @@ export default async function handler(
         authorId: session.id,
         roomId,
       })
+      res.setHeader('Server-Timing', `db;dur=${Date.now() - dbStart}`)
 
       void scheduleAgentDispatch(message, roomId)
 

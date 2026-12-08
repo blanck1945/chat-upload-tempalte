@@ -10,6 +10,7 @@ type Props = {
   onLogout: () => void
   onOpenAgents?: () => void
   onOpenIntegrations?: () => void
+  onOpenPerf?: () => void
   onUsernameSaved: (username: string | null) => void
 }
 
@@ -27,6 +28,7 @@ export function ChatHeader({
   onLogout,
   onOpenAgents,
   onOpenIntegrations,
+  onOpenPerf,
   onUsernameSaved,
 }: Props) {
   const [aliasOpen, setAliasOpen] = useState(false)
@@ -112,6 +114,17 @@ export function ChatHeader({
           >
             <span className="btn-label-full">Avanzado</span>
             <span className="btn-label-short">Más</span>
+          </button>
+        ) : null}
+        {onOpenPerf ? (
+          <button
+            type="button"
+            className="btn-agents btn-agents-secondary"
+            onClick={onOpenPerf}
+            title="Métricas de rendimiento"
+          >
+            <span className="btn-label-full">Perf</span>
+            <span className="btn-label-short">Perf</span>
           </button>
         ) : null}
         <div className="user-alias-wrap">

@@ -1916,3 +1916,150 @@ video.link-preview-media {
     content: '…';
   }
 }
+
+/* —— Perf panel —— */
+/* No tiene backdrop a propósito: flota sobre el timeline sin bloquear el
+   composer ni interceptar clicks en el resto de la UI. */
+.perf-panel {
+  position: fixed;
+  top: calc(4.25rem + env(safe-area-inset-top));
+  right: 0.75rem;
+  width: min(23rem, 92vw);
+  max-height: min(70vh, calc(100dvh - 8rem));
+  overflow: auto;
+  background: color-mix(in srgb, var(--ink-1) 96%, transparent);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-ctl);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+  padding: 0.85rem;
+  z-index: 45;
+}
+
+.perf-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+}
+
+.perf-panel-head h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1rem;
+}
+
+.perf-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.perf-actions button {
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-ctl);
+  background: var(--ink-3);
+  color: var(--text);
+  padding: 0.35rem 0.6rem;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.perf-section {
+  margin-bottom: 0.85rem;
+  padding-bottom: 0.65rem;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.perf-section:last-child {
+  border-bottom: none;
+  margin-bottom: 0;
+}
+
+.perf-section h3 {
+  margin: 0 0 0.4rem;
+  font-size: 0.78rem;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.perf-muted {
+  font-size: 0.78rem;
+  color: var(--text-dim);
+  margin: 0;
+}
+
+.perf-table-wrap {
+  overflow-x: auto;
+}
+
+.perf-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.72rem;
+  font-family: var(--font-mono);
+}
+
+.perf-table th,
+.perf-table td {
+  text-align: left;
+  padding: 0.25rem 0.4rem;
+  border-bottom: 1px solid var(--line-soft);
+  white-space: nowrap;
+}
+
+.perf-table th {
+  color: var(--text-dim);
+  font-weight: 500;
+}
+
+.perf-log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 0.72rem;
+  font-family: var(--font-mono);
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.perf-log-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: baseline;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px dashed var(--line-soft);
+}
+
+.perf-log-kind {
+  color: var(--signal);
+  min-width: 7.5rem;
+}
+
+.perf-log-ms {
+  font-weight: 600;
+}
+
+.perf-log-time {
+  color: var(--text-dim);
+}
+
+.perf-log-meta {
+  color: var(--text-dim);
+  word-break: break-word;
+  flex-basis: 100%;
+}
+
+@media (max-width: 560px) {
+  .perf-panel {
+    top: auto;
+    bottom: calc(5.5rem + env(safe-area-inset-bottom));
+    right: 0.5rem;
+    left: 0.5rem;
+    width: auto;
+    max-height: 48vh;
+  }
+}

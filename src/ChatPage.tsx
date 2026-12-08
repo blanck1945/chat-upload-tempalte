@@ -10,6 +10,8 @@ import type { AuthUser } from './App'
 import { AgentsPanel } from './chat/AgentsPanel'
 import { ChatHeader } from './chat/ChatHeader'
 import { Composer } from './chat/Composer'
+import { PerfPanel } from './chat/PerfPanel'
+import { parseServerTiming, startTimer, type PerfMeta } from './chat/perf'
 import { RoomSwitcher } from './chat/RoomSwitcher'
 import { Timeline } from './chat/Timeline'
 import {
@@ -60,6 +62,7 @@ export function ChatPage({
     () => document.visibilityState === 'hidden',
   )
   const [agentsOpen, setAgentsOpen] = useState(false)
+  const [perfOpen, setPerfOpen] = useState(false)
   const [roomId, setRoomId] = useState<string>(DEFAULT_ROOM_ID)
   const [agentRooms, setAgentRooms] = useState<ChatRoomOption[]>([])
 
@@ -69,6 +72,7 @@ export function ChatPage({
   const stickToBottomRef = useRef(true)
   const dragDepthRef = useRef(0)
   const shellRef = useRef<HTMLDivElement>(null)
+  const roomSwitchEndRef = useRef<((extra?: PerfMeta) => number) | null>(null)
   const markKnown = useCallback((ids: string[]) => {
     for (const id of ids) knownRef.current.add(id)
   }, [])
@@ -171,6 +175,10 @@ export function ChatPage({
   const switchRoom = useCallback(
     (nextRoom: string) => {
       if (nextRoom === roomId) return
+      roomSwitchEndRef.current = startTimer('chat.roomSwitch', {
+        from: roomId,
+        to: nextRoom,
+      })
       knownRef.current = new Set()
       firstLoadMarked.current = false
       newestAtRef.current = ''
@@ -187,11 +195,13 @@ export function ChatPage({
 
   const loadLatest = useCallback(async (silent = false) => {
     if (!silent) setLoading(true)
+    const endLoad = startTimer('chat.load', { room: roomId, silent })
     try {
       const res = await fetch(
         `/api/chat?limit=${PAGE_SIZE}&room=${encodeURIComponent(roomId)}`,
         { credentials: 'include' },
       )
+      const serverTiming = parseServerTiming(res.headers.get('Server-Timing'))
       const data = (await res.json()) as {
         ok?: boolean
         messages?: ChatMessage[]
@@ -212,8 +222,22 @@ export function ChatPage({
       setHasMore(Boolean(data.hasMore))
       if (list[0]?.createdAt) newestAtRef.current = list[0].createdAt
       setError('')
+      endLoad({
+        ok: true,
+        count: list.length,
+        ...(serverTiming.db != null ? { serverDb: serverTiming.db } : {}),
+      })
+      if (roomSwitchEndRef.current) {
+        roomSwitchEndRef.current({ ok: true, count: list.length })
+        roomSwitchEndRef.current = null
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
+      endLoad({ ok: false })
+      if (roomSwitchEndRef.current) {
+        roomSwitchEndRef.current({ ok: false })
+        roomSwitchEndRef.current = null
+      }
     } finally {
       if (!silent) setLoading(false)
     }
@@ -224,6 +248,7 @@ export function ChatPage({
     if (!oldest || loadingOlder || !hasMore) return
 
     setLoadingOlder(true)
+    const endLoad = startTimer('chat.loadOlder', { room: roomId })
     try {
       const qs = new URLSearchParams({
         limit: String(PAGE_SIZE),
@@ -231,6 +256,7 @@ export function ChatPage({
         room: roomId,
       })
       const res = await fetch(`/api/chat?${qs}`, { credentials: 'include' })
+      const serverTiming = parseServerTiming(res.headers.get('Server-Timing'))
       const data = (await res.json()) as {
         ok?: boolean
         messages?: ChatMessage[]
@@ -248,8 +274,14 @@ export function ChatPage({
       })
       setHasMore(Boolean(data.hasMore))
       setError('')
+      endLoad({
+        ok: true,
+        count: incoming.length,
+        ...(serverTiming.db != null ? { serverDb: serverTiming.db } : {}),
+      })
     } catch (err) {
       setToast(err instanceof Error ? err.message : String(err))
+      endLoad({ ok: false })
     } finally {
       setLoadingOlder(false)
     }
@@ -274,10 +306,20 @@ export function ChatPage({
       if (closed) return
       const after =
         newestAtRef.current || new Date(Date.now() - 60_000).toISOString()
+      const endConnect = startTimer('sse.connect', { room: roomId })
+      let connectSettled = false
+      const settleConnect = (ok: boolean) => {
+        if (connectSettled) return
+        connectSettled = true
+        endConnect({ ok })
+      }
       es = new EventSource(
         `/api/chat-stream?after=${encodeURIComponent(after)}&room=${encodeURIComponent(roomId)}`,
       )
-      es.addEventListener('ready', () => setLive(true))
+      es.addEventListener('ready', () => {
+        setLive(true)
+        settleConnect(true)
+      })
       es.addEventListener('messages', (ev) => {
         try {
           const data = JSON.parse((ev as MessageEvent).data) as {
@@ -290,11 +332,13 @@ export function ChatPage({
       })
       es.addEventListener('bye', () => {
         setLive(false)
+        settleConnect(false)
         es?.close()
         retryTimer = setTimeout(connect, 400)
       })
       es.onerror = () => {
         setLive(false)
+        settleConnect(false)
         es?.close()
         retryTimer = setTimeout(connect, 1500)
       }
@@ -365,12 +409,52 @@ export function ChatPage({
     if (sending) return
     if (!mensaje && pending.length === 0) return
 
+    const filesToUpload = [...pending]
+    const tempId = `local:${crypto.randomUUID()}`
+    const tempMessage: ChatMessage = {
+      id: tempId,
+      author: userEmail,
+      authorType: 'human',
+      body: mensaje,
+      attachments: filesToUpload.map((p) => ({
+        url: p.previewUrl || '',
+        name: p.file.name,
+        contentType: p.file.type || 'application/octet-stream',
+        bytes: p.file.size,
+      })),
+      createdAt: new Date().toISOString(),
+      roomId,
+    }
+
+    // Optimistic: el mensaje aparece de inmediato; se reemplaza (o se
+    // descarta con toast) cuando responde el server.
+    setBody('')
+    setPending([])
     setSending(true)
+    setMineIds((s) => new Set(s).add(tempId))
+    stickToBottomRef.current = true
+    mergeMessages([tempMessage], true)
+
+    const endSend = startTimer('chat.send', {
+      room: roomId,
+      attachments: filesToUpload.length,
+      bodyLen: mensaje.length,
+    })
+
+    const dropTemp = () => {
+      setMessages((prev) => prev.filter((m) => m.id !== tempId))
+      setMineIds((s) => {
+        if (!s.has(tempId)) return s
+        const next = new Set(s)
+        next.delete(tempId)
+        return next
+      })
+    }
+
     try {
-      const attachments: ChatAttachment[] = []
-      for (const item of pending) {
-        attachments.push(await uploadViaPresign(item.file))
-      }
+      const attachments: ChatAttachment[] = await Promise.all(
+        filesToUpload.map((item) => uploadViaPresign(item.file)),
+      )
 
       const res = await fetch('/api/chat', {
         method: 'POST',
@@ -384,6 +468,7 @@ export function ChatPage({
           room: roomId,
         }),
       })
+      const serverTiming = parseServerTiming(res.headers.get('Server-Timing'))
       const data = (await res.json()) as {
         ok?: boolean
         message?: ChatMessage
@@ -392,15 +477,18 @@ export function ChatPage({
       if (!res.ok || !data.ok || !data.message) {
         throw new Error(data.error || 'No se pudo enviar')
       }
-      setBody('')
-      for (const p of pending) {
+      for (const p of filesToUpload) {
         if (p.previewUrl) URL.revokeObjectURL(p.previewUrl)
       }
-      setPending([])
+      dropTemp()
       setMineIds((s) => saveMine(s, data.message!.id))
       mergeMessages([data.message!], true)
       setError('')
       stickToBottomRef.current = true
+      endSend({
+        ok: true,
+        ...(serverTiming.db != null ? { serverDb: serverTiming.db } : {}),
+      })
       window.setTimeout(() => {
         const ta = shellRef.current?.querySelector<HTMLTextAreaElement>(
           '.composer-input',
@@ -408,7 +496,12 @@ export function ChatPage({
         ta?.focus()
       }, 0)
     } catch (err) {
+      dropTemp()
+      // Devolvemos el texto/adjuntos para que no se pierdan con el error.
+      setBody(mensaje)
+      setPending(filesToUpload)
       setToast(err instanceof Error ? err.message : String(err))
+      endSend({ ok: false })
     } finally {
       setSending(false)
     }
@@ -478,6 +571,7 @@ export function ChatPage({
         onLogout={onLogout}
         onOpenAgents={() => setAgentsOpen(true)}
         onOpenIntegrations={onOpenIntegrations}
+        onOpenPerf={() => setPerfOpen(true)}
         onUsernameSaved={(username) => onUserChange({ ...user, username })}
       />
       <RoomSwitcher
@@ -492,6 +586,7 @@ export function ChatPage({
           void loadAgentRooms()
         }}
       />
+      <PerfPanel open={perfOpen} onClose={() => setPerfOpen(false)} />
       <Timeline
         messages={messages}
         mineIds={mineIds}

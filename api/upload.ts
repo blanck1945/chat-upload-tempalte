@@ -141,10 +141,12 @@ export default async function handler(
       Key: key,
       ContentType: resolved.mime,
     })
+    const presignStart = Date.now()
     const uploadUrl = await getSignedUrl(client, command, {
       expiresIn: PRESIGN_TTL_SEC,
       signableHeaders: new Set(['content-type']),
     })
+    res.setHeader('Server-Timing', `presign;dur=${Date.now() - presignStart}`)
     res.status(200).json({
       ok: true,
       uploadUrl,

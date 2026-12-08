@@ -31,4 +31,7 @@ export function applyCors(
     'Access-Control-Allow-Headers',
     'Content-Type, X-Setup-Token',
   )
+  // Server-Timing no se expone por defecto en respuestas CORS; sin esto
+  // `res.headers.get('Server-Timing')` da null en el cliente cross-origin.
+  res.setHeader('Access-Control-Expose-Headers', 'Server-Timing')
 }

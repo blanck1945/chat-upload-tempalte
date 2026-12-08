@@ -1,3 +1,5 @@
+import { parseServerTiming, startTimer } from './perf'
+
 export type ChatAttachment = {
   url: string
   name: string
@@ -42,7 +44,7 @@ export const MAX_BODY_LEN = 20_000
 export const MAX_ATTACHMENTS = 5
 export const MAX_FILE_BYTES = 100 * 1024 * 1024
 export const MAX_FILE_MB = MAX_FILE_BYTES / (1024 * 1024)
-export const PAGE_SIZE = 10
+export const PAGE_SIZE = 30
 export const ALLOWED_EXT = /\.(png|jpe?g|mp4|zip)$/i
 export const AUTHOR_KEY = 'email-templates:chat-author'
 const MINE_KEY = 'email-templates:chat-mine'
@@ -179,11 +181,17 @@ function putFileToS3(
   uploadUrl: string,
   file: File,
   contentType: string,
+  onProgress?: (loaded: number, total: number) => void,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest()
     xhr.open('PUT', uploadUrl)
     xhr.setRequestHeader('Content-Type', contentType)
+    if (onProgress) {
+      xhr.upload.onprogress = (ev) => {
+        if (ev.lengthComputable) onProgress(ev.loaded, ev.total)
+      }
+    }
     xhr.onload = () => {
       if (xhr.status >= 200 && xhr.status < 300) {
         resolve()
@@ -212,17 +220,30 @@ function putFileToS3(
 }
 
 export async function uploadViaPresign(file: File): Promise<ChatAttachment> {
-  const contentType = guessContentType(file)
-  const res = await fetch('/api/upload', {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      filename: file.name,
-      contentType,
-      bytes: file.size,
-    }),
+  const endTotal = startTimer('upload.total', {
+    name: file.name,
+    bytes: file.size,
   })
+  const contentType = guessContentType(file)
+  const endPresign = startTimer('upload.presign', { name: file.name })
+  let res: Response
+  try {
+    res = await fetch('/api/upload', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        filename: file.name,
+        contentType,
+        bytes: file.size,
+      }),
+    })
+  } catch (err) {
+    endPresign({ ok: false })
+    endTotal({ ok: false, stage: 'presign' })
+    throw err
+  }
+  const serverTiming = parseServerTiming(res.headers.get('Server-Timing'))
   const data = (await res.json()) as {
     ok?: boolean
     uploadUrl?: string
@@ -233,11 +254,33 @@ export async function uploadViaPresign(file: File): Promise<ChatAttachment> {
     error?: string
   }
   if (!res.ok || !data.ok || !data.uploadUrl || !data.url) {
+    endPresign({ ok: false })
+    endTotal({ ok: false, stage: 'presign' })
     throw new Error(data.error || `No se pudo preparar ${file.name}`)
   }
+  endPresign({
+    ok: true,
+    ...(serverTiming.presign != null ? { serverPresign: serverTiming.presign } : {}),
+  })
+
   // Obligatorio: el mismo Content-Type que firmó el servidor
   const putType = data.contentType || contentType
-  await putFileToS3(data.uploadUrl, file, putType)
+  let lastLoaded = 0
+  let lastTotal = file.size
+  const endPut = startTimer('upload.put', { name: file.name })
+  try {
+    await putFileToS3(data.uploadUrl, file, putType, (loaded, total) => {
+      lastLoaded = loaded
+      lastTotal = total
+    })
+  } catch (err) {
+    endPut({ ok: false, loaded: lastLoaded, total: lastTotal })
+    endTotal({ ok: false, stage: 'put' })
+    throw err
+  }
+  endPut({ ok: true, loaded: lastLoaded, total: lastTotal })
+  endTotal({ ok: true })
+
   return {
     url: data.url,
     name: data.name || file.name,

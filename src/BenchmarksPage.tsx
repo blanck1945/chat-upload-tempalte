@@ -9,12 +9,21 @@ type SuiteCase = {
   notes?: string
 }
 
+type SuiteDialogue = {
+  id: string
+  title: string
+  visitorName: string
+  turnCount: number
+  userTurns: string[]
+}
+
 type SuiteRow = {
   key: string
   agentName: string
   description: string
   caseCount: number
   cases: SuiteCase[]
+  dialogues?: SuiteDialogue[]
   knowledgeChars: number
   agent: { id: string; name: string; enabled: boolean } | null
 }
@@ -35,6 +44,23 @@ type CaseResult = {
     question?: string
   } | null
   rawText: string
+}
+
+type MockBubble = {
+  role: 'visitor' | 'agent'
+  body: string
+  latencyMs?: number
+  meta?: string
+}
+
+type DialogueTurn = {
+  index: number
+  visitorName: string
+  userMessage: string
+  latencyMs: number
+  ok: boolean
+  error?: string
+  agentText: string
 }
 
 type Props = {
@@ -79,7 +105,15 @@ export function BenchmarksPage({
     maxMs: number
   } | null>(null)
   const [adhoc, setAdhoc] = useState('')
-  const [adhocOut, setAdhocOut] = useState('')
+  const [mockThread, setMockThread] = useState<MockBubble[]>([])
+  const [dialogueTitle, setDialogueTitle] = useState('')
+  const [dialogueSummary, setDialogueSummary] = useState<{
+    turns: number
+    okCount: number
+    totalMs: number
+    avgMs: number
+    maxMs: number
+  } | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -117,6 +151,14 @@ export function BenchmarksPage({
 
   const active = suites.find((s) => s.key === activeKey) ?? null
 
+  function clearOutputs() {
+    setResults([])
+    setSummary(null)
+    setMockThread([])
+    setDialogueTitle('')
+    setDialogueSummary(null)
+  }
+
   async function ensure() {
     setEnsuring(true)
     setError('')
@@ -146,7 +188,9 @@ export function BenchmarksPage({
     }
     setRunning(true)
     setError('')
-    setAdhocOut('')
+    setMockThread([])
+    setDialogueTitle('')
+    setDialogueSummary(null)
     try {
       const res = await fetch(
         `/api/agents?id=${encodeURIComponent(active.agent.id)}&action=bench-run`,
@@ -178,10 +222,16 @@ export function BenchmarksPage({
     }
   }
 
-  async function runAdhoc() {
-    if (!active?.agent?.id || !adhoc.trim()) return
+  async function runDialogue(dialogueId: string) {
+    if (!active?.agent?.id) {
+      setError('Primero creá/asegurá los agentes bench')
+      return
+    }
     setRunning(true)
     setError('')
+    setResults([])
+    setSummary(null)
+    setMockThread([])
     try {
       const res = await fetch(
         `/api/agents?id=${encodeURIComponent(active.agent.id)}&action=bench-run`,
@@ -189,7 +239,79 @@ export function BenchmarksPage({
           method: 'POST',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ prompt: adhoc.trim() }),
+          body: JSON.stringify({
+            suiteKey: active.key,
+            dialogueId,
+          }),
+        },
+      )
+      const data = (await res.json()) as {
+        ok?: boolean
+        error?: string
+        dialogue?: {
+          dialogueId: string
+          title: string
+          visitorName: string
+          turns: DialogueTurn[]
+          summary: {
+            turns: number
+            okCount: number
+            totalMs: number
+            avgMs: number
+            maxMs: number
+          }
+        }
+      }
+      if (!res.ok || !data.ok || !data.dialogue) {
+        throw new Error(data.error || 'Falló el diálogo mock')
+      }
+      const bubbles: MockBubble[] = []
+      for (const t of data.dialogue.turns) {
+        bubbles.push({
+          role: 'visitor',
+          body: t.userMessage,
+          meta: t.visitorName,
+        })
+        bubbles.push({
+          role: 'agent',
+          body: t.ok ? t.agentText : t.error || 'error',
+          latencyMs: t.latencyMs,
+          meta: t.ok ? undefined : 'error',
+        })
+      }
+      setMockThread(bubbles)
+      setDialogueTitle(data.dialogue.title)
+      setDialogueSummary(data.dialogue.summary)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setRunning(false)
+    }
+  }
+
+  async function runAdhoc() {
+    if (!active?.agent?.id || !adhoc.trim()) return
+    setRunning(true)
+    setError('')
+    setResults([])
+    setSummary(null)
+    const prompt = adhoc.trim()
+    const history = mockThread.map((b) => ({
+      role: b.role,
+      body: b.body,
+    }))
+    try {
+      const res = await fetch(
+        `/api/agents?id=${encodeURIComponent(active.agent.id)}&action=bench-run`,
+        {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            prompt,
+            history,
+            visitorName: 'Visitante mock',
+          }),
         },
       )
       const data = (await res.json()) as {
@@ -207,14 +329,26 @@ export function BenchmarksPage({
         throw new Error(data.error || 'Falló el prompt')
       }
       const r = data.result
-      const text = !r.ok
+      const agentBody = !r.ok
         ? r.error || 'error'
         : r.parsed?.status === 'answer'
           ? r.parsed.answer || ''
           : r.parsed
-            ? `gap · ${r.parsed.topic}: ${r.parsed.question}`
+            ? `[gap · ${r.parsed.topic}] ${r.parsed.question}`
             : r.rawText
-      setAdhocOut(`${fmtMs(r.latencyMs)} · ${text}`)
+      setMockThread((prev) => [
+        ...prev,
+        { role: 'visitor', body: prompt, meta: 'Visitante mock' },
+        {
+          role: 'agent',
+          body: agentBody,
+          latencyMs: r.latencyMs,
+          meta: r.ok ? undefined : 'error',
+        },
+      ])
+      setDialogueTitle('Chat mock libre')
+      setDialogueSummary(null)
+      setAdhoc('')
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -229,8 +363,8 @@ export function BenchmarksPage({
           <p className="integ-eyebrow">Bridge</p>
           <h1 className="integ-title">Benchmarks</h1>
           <p className="integ-sub">
-            Tres bots de prueba: heladera, turismo y contrato. Medís tiempo y
-            ves el output del modelo antes de publicar.
+            Casos sueltos + diálogos mock multi-turno. Ves latencia y lo que
+            respondería el bot, sin escribir al chat real.
           </p>
         </div>
         <div className="integ-top-actions">
@@ -271,7 +405,7 @@ export function BenchmarksPage({
           onClick={() => void runSuite()}
           disabled={running || !active?.agent}
         >
-          {running ? 'Corriendo…' : 'Correr suite activa'}
+          {running ? 'Corriendo…' : 'Correr casos (suite)'}
         </button>
       </div>
 
@@ -289,14 +423,13 @@ export function BenchmarksPage({
             }
             onClick={() => {
               setActiveKey(s.key)
-              setResults([])
-              setSummary(null)
-              setAdhocOut('')
+              clearOutputs()
             }}
           >
             {s.agentName}
             <span className="bench-tab-meta">
-              {s.agent ? 'listo' : 'faltante'} · {s.caseCount} casos
+              {s.agent ? 'listo' : 'faltante'} · {s.caseCount} casos ·{' '}
+              {s.dialogues?.length ?? 0} diálogos
             </span>
           </button>
         ))}
@@ -317,6 +450,35 @@ export function BenchmarksPage({
             )}
           </p>
 
+          <h2 className="bench-section-title">Diálogos mock</h2>
+          <ul className="bench-cases">
+            {(active.dialogues ?? []).map((d) => (
+              <li key={d.id}>
+                <div>
+                  <strong>{d.title}</strong>
+                  <span className="integ-muted">
+                    {' '}
+                    — {d.visitorName} · {d.turnCount} mensajes
+                  </span>
+                  <ol className="bench-turn-preview">
+                    {d.userTurns.map((t, i) => (
+                      <li key={i}>{t}</li>
+                    ))}
+                  </ol>
+                </div>
+                <button
+                  type="button"
+                  className="btn-ghost-sm"
+                  disabled={running || !active.agent}
+                  onClick={() => void runDialogue(d.id)}
+                >
+                  Simular
+                </button>
+              </li>
+            ))}
+          </ul>
+
+          <h2 className="bench-section-title">Casos sueltos</h2>
           <ul className="bench-cases">
             {active.cases.map((c) => (
               <li key={c.id}>
@@ -341,29 +503,82 @@ export function BenchmarksPage({
 
           <div className="bench-adhoc">
             <label>
-              Prompt libre (mismo agente)
+              Chat mock libre (acumula contexto en este hilo)
               <textarea
                 rows={2}
                 value={adhoc}
                 onChange={(e) => setAdhoc(e.target.value)}
-                placeholder="Escribí una pregunta como haría un visitante…"
+                placeholder="Escribí como un visitante… Enter vía botón Enviar"
               />
             </label>
-            <button
-              type="button"
-              disabled={running || !active.agent || !adhoc.trim()}
-              onClick={() => void runAdhoc()}
-            >
-              Probar
-            </button>
-            {adhocOut ? <pre className="bench-out">{adhocOut}</pre> : null}
+            <div className="bench-toolbar">
+              <button
+                type="button"
+                disabled={running || !active.agent || !adhoc.trim()}
+                onClick={() => void runAdhoc()}
+              >
+                Enviar
+              </button>
+              <button
+                type="button"
+                className="btn-ghost"
+                disabled={!mockThread.length}
+                onClick={() => {
+                  setMockThread([])
+                  setDialogueTitle('')
+                  setDialogueSummary(null)
+                }}
+              >
+                Limpiar hilo
+              </button>
+            </div>
+          </div>
+        </section>
+      ) : null}
+
+      {dialogueTitle || mockThread.length ? (
+        <section className="bench-mock-chat" aria-live="polite">
+          <div className="bench-summary">
+            <strong>{dialogueTitle || 'Chat mock'}</strong>
+            {dialogueSummary ? (
+              <>
+                <span>
+                  {dialogueSummary.okCount}/{dialogueSummary.turns} ok
+                </span>
+                <span>
+                  total {fmtMs(dialogueSummary.totalMs)} · avg{' '}
+                  {fmtMs(dialogueSummary.avgMs)} · max{' '}
+                  {fmtMs(dialogueSummary.maxMs)}
+                </span>
+              </>
+            ) : null}
+          </div>
+          <div className="bench-mock-thread">
+            {mockThread.map((b, i) => (
+              <div
+                key={i}
+                className={
+                  b.role === 'visitor'
+                    ? 'bench-bubble bench-bubble--visitor'
+                    : 'bench-bubble bench-bubble--agent'
+                }
+              >
+                <div className="bench-bubble-meta">
+                  {b.meta || (b.role === 'visitor' ? 'Visitante' : 'Agente')}
+                  {typeof b.latencyMs === 'number'
+                    ? ` · ${fmtMs(b.latencyMs)}`
+                    : ''}
+                </div>
+                <div className="bench-bubble-body">{b.body}</div>
+              </div>
+            ))}
           </div>
         </section>
       ) : null}
 
       {summary ? (
         <div className="bench-summary" role="status">
-          <strong>Resumen</strong>
+          <strong>Resumen casos</strong>
           <span>
             {summary.softPassCount}/{summary.cases} soft-pass · ok API{' '}
             {summary.okCount}/{summary.cases}

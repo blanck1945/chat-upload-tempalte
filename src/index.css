@@ -2393,3 +2393,39 @@ video.link-preview-media {
   padding: 0.5rem 0.6rem; border-radius: 8px;
   background: color-mix(in srgb, #000 25%, transparent);
 }
+
+.bench-section-title {
+  margin: 1.1rem 0 0.45rem;
+  font-size: 0.95rem;
+  font-weight: 650;
+}
+.bench-turn-preview {
+  margin: 0.35rem 0 0;
+  padding-left: 1.1rem;
+  font-size: 0.75rem;
+  color: var(--text-dim);
+}
+.bench-mock-chat { margin: 1rem 0 1.5rem; }
+.bench-mock-thread {
+  display: flex; flex-direction: column; gap: 0.45rem;
+  max-width: 28rem; margin: 0.5rem auto 0;
+  padding: 0.6rem; border-radius: var(--r-ctl);
+  border: 1px solid var(--line-soft);
+  background: color-mix(in srgb, #000 18%, transparent);
+}
+.bench-bubble {
+  max-width: 92%; padding: 0.45rem 0.6rem;
+  border-radius: 10px; font-size: 0.82rem; line-height: 1.4;
+}
+.bench-bubble--visitor {
+  align-self: flex-end;
+  background: color-mix(in srgb, #2d4a7a 80%, transparent);
+}
+.bench-bubble--agent {
+  align-self: flex-start;
+  background: color-mix(in srgb, #2a2b36 90%, transparent);
+}
+.bench-bubble-meta {
+  font-size: 0.68rem; opacity: 0.7; margin-bottom: 0.15rem;
+}
+.bench-bubble-body { white-space: pre-wrap; word-break: break-word; }

@@ -14,6 +14,16 @@ export type BenchCase = {
   notes?: string
 }
 
+/** Scripted visitor turns — agent replies are generated live (not canned). */
+export type MockDialogue = {
+  id: string
+  title: string
+  /** Display name of the mock visitor */
+  visitorName: string
+  /** Sequential user messages; each turn sees prior user+agent context. */
+  userTurns: string[]
+}
+
 export type BenchSuite = {
   key: 'heladera' | 'turismo' | 'contrato'
   agentName: string
@@ -21,6 +31,7 @@ export type BenchSuite = {
   systemPrompt: string
   knowledge: string
   cases: BenchCase[]
+  dialogues: MockDialogue[]
 }
 
 const HELADERA_KNOWLEDGE = `
@@ -132,6 +143,29 @@ export const BENCH_SUITES: BenchSuite[] = [
         notes: 'Fuera de dominio → gap',
       },
     ],
+    dialogues: [
+      {
+        id: 'caba-comprador',
+        title: 'Comprador en CABA (precio → envío → pago)',
+        visitorName: 'María · CABA',
+        userTurns: [
+          'Hola! Vi la publicación de la Samsung french door, ¿sigue disponible?',
+          '¿Cuánto pedís y aceptás transferencia?',
+          'Estoy en Villa Crespo, ¿cuánto sale el flete aprox?',
+          'Dale, la quiero. ¿Cómo coordinamos el pago?',
+        ],
+      },
+      {
+        id: 'paraguay-remoto',
+        title: 'Interesado desde Paraguay (logística)',
+        visitorName: 'Luis · Asunción',
+        userTurns: [
+          'Buenas, escribo desde Paraguay. ¿Envían hasta Asunción?',
+          'Si no, ¿puedo mandar un fletero que retire en Palermo?',
+          'La heladera es frost free, no? ¿Tiene garantía?',
+        ],
+      },
+    ],
   },
   {
     key: 'turismo',
@@ -171,6 +205,28 @@ export const BENCH_SUITES: BenchSuite[] = [
         expectIncludes: ['45.000'],
       },
     ],
+    dialogues: [
+      {
+        id: 'cabalgata-cierre',
+        title: 'Sofía cierra cabalgata (estilo Trama)',
+        visitorName: 'Sofía',
+        userTurns: [
+          '¡Hola! ¿Hay lugar para la cabalgata del domingo? Somos 2',
+          'Perfecto, ¿incluye traslado desde el hotel?',
+          'Dale, reservame 2 y mandame el link de la seña',
+        ],
+      },
+      {
+        id: 'cancun-handoff',
+        title: 'Carla consulta a medida → handoff',
+        visitorName: 'Carla',
+        userTurns: [
+          'Hola, ¿precio para Cancún en enero? Somos 4',
+          'Presupuesto más o menos 3000 USD total, saliendo de Córdoba',
+          'Prefiero hablar con alguien de tu equipo',
+        ],
+      },
+    ],
   },
   {
     key: 'contrato',
@@ -208,6 +264,28 @@ export const BENCH_SUITES: BenchSuite[] = [
         prompt: '¿Quién paga IVA e IIBB según el contrato?',
         expectStatus: 'answer',
         expectIncludes: ['Comprador'],
+      },
+    ],
+    dialogues: [
+      {
+        id: 'ops-pago-entrega',
+        title: 'Ops pregunta plazos de pago y entrega',
+        visitorName: 'Analista · Logística Andina',
+        userTurns: [
+          'Según el CV-2026-0412, ¿cuál es el precio total y cómo se paga?',
+          '¿Cuántos días tengo desde la seña para que entreguen?',
+          'Si demoro la seña más de 10 días hábiles, ¿qué puede hacer el vendedor?',
+        ],
+      },
+      {
+        id: 'rescision-mora',
+        title: 'Consulta rescisión y mora',
+        visitorName: 'Compras',
+        userTurns: [
+          '¿Puede el comprador rescindir antes de la entrega total?',
+          '¿Qué pasa con la seña en ese caso?',
+          'Y si hay mora en el saldo, ¿qué interés aplica?',
+        ],
       },
     ],
   },

@@ -34,6 +34,8 @@ import {
   listBenchSuiteSummaries,
   runBenchSuiteCases,
   runHostedBenchPrompt,
+  runMockDialogue,
+  type BenchHistoryTurn,
 } from '../lib/agent-bench.js'
 
 const THREAD_ID_RE = /^[0-9a-f-]{36}$/i
@@ -349,16 +351,63 @@ export default async function handler(
         caseId?: string
         caseIds?: string[]
         prompt?: string
-      }
-      // Ad-hoc prompt (owner playground) — still no chat writes.
-      if (typeof body.prompt === 'string' && body.prompt.trim()) {
-        const run = await runHostedBenchPrompt(agent, body.prompt.trim())
-        res.status(200).json({ ok: true, kind: 'ad-hoc', result: run })
-        return
+        dialogueId?: string
+        history?: BenchHistoryTurn[]
+        visitorName?: string
       }
       const suite =
         (body.suiteKey ? getBenchSuite(body.suiteKey) : null) ||
         getBenchSuiteByAgentName(agent.name)
+
+      // Scripted mock visitor dialogue (multi-turn, live agent replies).
+      if (typeof body.dialogueId === 'string' && body.dialogueId.trim()) {
+        if (!suite) {
+          res.status(400).json({
+            ok: false,
+            error: 'Suite no encontrada para el diálogo mock',
+          })
+          return
+        }
+        const dialogue = suite.dialogues.find(
+          (d) => d.id === body.dialogueId!.trim(),
+        )
+        if (!dialogue) {
+          res.status(404).json({ ok: false, error: 'Diálogo mock no encontrado' })
+          return
+        }
+        const dialogueResult = await runMockDialogue(agent, dialogue)
+        res.status(200).json({
+          ok: true,
+          kind: 'dialogue',
+          suiteKey: suite.key,
+          agentId: agent.id,
+          agentName: agent.name,
+          dialogue: dialogueResult,
+        })
+        return
+      }
+
+      // Ad-hoc prompt (owner playground) — optional prior history.
+      if (typeof body.prompt === 'string' && body.prompt.trim()) {
+        const history = Array.isArray(body.history)
+          ? body.history.filter(
+              (h): h is BenchHistoryTurn =>
+                h != null &&
+                (h.role === 'visitor' || h.role === 'agent') &&
+                typeof h.body === 'string',
+            )
+          : undefined
+        const run = await runHostedBenchPrompt(agent, body.prompt.trim(), {
+          history,
+          visitorName:
+            typeof body.visitorName === 'string'
+              ? body.visitorName
+              : undefined,
+        })
+        res.status(200).json({ ok: true, kind: 'ad-hoc', result: run })
+        return
+      }
+
       if (!suite) {
         res.status(400).json({
           ok: false,

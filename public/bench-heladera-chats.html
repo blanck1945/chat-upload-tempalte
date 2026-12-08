@@ -3,21 +3,19 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
-<title>Heladera — tonos y actitudes</title>
+<title>Regateo 210→200 — preguntar antes</title>
 <style>
   :root { color-scheme: dark; --bg:#0b1416; --panel:#121a1c; --ink:#e7efea; --dim:#8aa19b; --line:#243033; --visitor:#1e3a5f; --agent:#243028; --owner:#3a2a14; --accent:#c8f25a; }
   * { box-sizing: border-box; }
   body { margin:0; font-family: "Instrument Sans", ui-sans-serif, system-ui, sans-serif; background: radial-gradient(80% 50% at 50% -10%, #1a3a40 0%, transparent 55%), var(--bg); color: var(--ink); }
-  .wrap { max-width: 46rem; margin: 0 auto; padding: 1.25rem 1rem 3rem; }
-  h1 { font-size: 1.45rem; margin: 0 0 .35rem; }
-  .lead { color: var(--dim); margin: 0 0 1.25rem; line-height: 1.45; font-size: .95rem; }
-  .chat { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; margin: 0 0 1.25rem; overflow: hidden; }
-  .chat > header { padding: .85rem 1rem; border-bottom: 1px solid var(--line); }
-  .chat > header h2 { margin: 0; font-size: 1.05rem; }
-  .chat > header p { margin: .25rem 0 0; color: var(--dim); font-size: .78rem; }
-  .tone-block { border-top: 1px solid var(--line); padding: .75rem 0 .25rem; }
-  .tone-block h3 { margin: 0 1rem .55rem; font-size: .88rem; color: var(--accent); }
-  .thread { padding: .35rem .85rem .85rem; display: flex; flex-direction: column; gap: .5rem; }
+  .wrap { max-width: 42rem; margin: 0 auto; padding: 1.25rem 1rem 3rem; }
+  h1 { font-size: 1.35rem; margin: 0 0 .35rem; }
+  .lead { color: var(--dim); margin: 0 0 1.1rem; line-height: 1.45; font-size: .92rem; }
+  .chat { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; margin: 0 0 1.1rem; overflow: hidden; }
+  .chat header { padding: .85rem 1rem; border-bottom: 1px solid var(--line); }
+  .chat header h2 { margin: 0; font-size: 1rem; }
+  .chat header p { margin: .25rem 0 0; color: var(--dim); font-size: .78rem; }
+  .thread { padding: .85rem; display: flex; flex-direction: column; gap: .5rem; }
   .row { display: flex; }
   .row.visitor { justify-content: flex-end; }
   .row.agent, .row.owner { justify-content: flex-start; }
@@ -33,126 +31,51 @@
 </head>
 <body>
 <main class="wrap">
-  <h1>Heladera RT38K5 — chats más naturales + tonos</h1>
-  <p class="lead">Visitantes con actitudes distintas (cercana, apurado, regateador). El mismo agente responde en tono Natural, Directo, Canchero y Empático. Personalizá tono e instrucciones en Integraciones.</p>
-  <section class="chat"><header><h2>Actitud: cercana / curiosa (Crespo)</h2><p>Misma conversación, distintos tonos del agente</p></header>
-<div class="tone-block"><h3>Tono: Natural</h3><div class="thread"><div class="row visitor"><div class="bubble"><div class="who">Vero</div><div class="txt">holaa, vi tu publi de la samsung</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Holaa! Sí, la Samsung RT38K5 está a la venta. ¿Qué querés saber?</div><div class="meta">2596ms · answer</div></div></div>
-<div class="row visitor"><div class="bubble"><div class="who">Vero</div><div class="txt">sigue??</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Sí, sigue disponible! Una unidad nada más. ¿Te interesa algún detalle en particular?</div><div class="meta">2130ms · answer</div></div></div>
-<div class="row visitor"><div class="bubble"><div class="who">Vero</div><div class="txt">cuanto pedis?</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">250.000 pesos. Está impecable, tiene 2 años de uso. ¿Te interesa?</div><div class="meta">1963ms · answer</div></div></div>
-<div class="row visitor"><div class="bubble"><div class="who">Vero</div><div class="txt">y se puede ver? estoy x crespo tmb</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Claro! Podés venir a verla sin problema, estoy en Villa Crespo. ¿Qué día y horario te viene bien para coordinar?</div><div class="meta">2239ms · answer</div></div></div>
-<div class="row visitor"><div class="bubble"><div class="who">Vero</div><div class="txt">ok joya, aceptas transferencia o tiene q ser efectivo?</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Solo efectivo, Vero. Nada de transferencia ni Mercado Pago. Igual la venís a ver y charlamos, dale?</div><div class="meta">2332ms · answer</div></div></div></div></div>
-<div class="tone-block"><h3>Tono: Directo</h3><div class="thread"><div class="row visitor"><div class="bubble"><div class="who">Vero</div><div class="txt">holaa, vi tu publi de la samsung</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">¡Hola! Sí, está disponible. Samsung RT38K5, 2 años de uso, ARS 250.000. Retiro en Villa Crespo, pago en efectivo. ¿Te interesa?</div><div class="meta">2830ms · answer</div></div></div>
-<div class="row visitor"><div class="bubble"><div class="who">Vero</div><div class="txt">sigue??</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Sí, sigue disponible. ARS 250.000, retiro en Villa Crespo, pago en efectivo. ¿Querés coordinar para verla?</div><div class="meta">2608ms · answer</div></div></div>
-<div class="row visitor"><div class="bubble"><div class="who">Vero</div><div class="txt">cuanto pedis?</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">ARS 250.000. Efectivo, retiro en Villa Crespo. ¿Querés venir a verla?</div><div class="meta">2283ms · answer</div></div></div>
-<div class="row visitor"><div class="bubble"><div class="who">Vero</div><div class="txt">y se puede ver? estoy x crespo tmb</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Sí, claro. Decime qué día y horario te viene y coordinamos para que la veas.</div><div class="meta">2217ms · answer</div></div></div>
-<div class="row visitor"><div class="bubble"><div class="who">Vero</div><div class="txt">ok joya, aceptas transferencia o tiene q ser efectivo?</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Solo efectivo, no transferencia ni Mercado Pago. ¿Querés coordinar horario para verla?</div><div class="meta">1976ms · answer</div></div></div></div></div>
-<div class="tone-block"><h3>Tono: Canchero</h3><div class="thread"><div class="row visitor"><div class="bubble"><div class="who">Vero</div><div class="txt">holaa, vi tu publi de la samsung</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">¡Hola! Sí, esa misma. La Samsung RT38K5, dos añitos de uso, funcionando banda. ¿Qué querés saber?</div><div class="meta">2570ms · answer</div></div></div>
-<div class="row visitor"><div class="bubble"><div class="who">Vero</div><div class="txt">sigue??</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Sí, sí sigue disponible. Una sola unidad, así que si te interesa conviene moverse rápido. ¿Querés pasar a verla? Estoy en Villa Crespo.</div><div class="meta">2390ms · answer</div></div></div>
-<div class="row visitor"><div class="bubble"><div class="who">Vero</div><div class="txt">cuanto pedis?</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Te pedimos 250.000 pesos. Dos años de uso, funcionando. Si querés pasar a verla y probarla, avisá y coordinamos. Estoy en Villa Crespo.</div><div class="meta">2692ms · answer</div></div></div>
-<div class="row visitor"><div class="bubble"><div class="who">Vero</div><div class="txt">y se puede ver? estoy x crespo tmb</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">¡Claro! Estás cerquita entonces. Dale, pasá a verla y la probás tranqui. Así ves también algún detallecito de uso, que como te conté tiene dos años. ¿Qué día y horario te viene bien para coordinar?</div><div class="meta">3637ms · answer</div></div></div>
-<div class="row visitor"><div class="bubble"><div class="who">Vero</div><div class="txt">ok joya, aceptas transferencia o tiene q ser efectivo?</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Efectivo nomás, Vero. Nada de transferencia ni Mercado Pago. Igual como estás por Crespo, lo más fácil sería que pases a verla, la probás y si te copa lo arreglamos ahí mismo. ¿Te queda bien?</div><div class="meta">3325ms · answer</div></div></div></div></div>
-<div class="tone-block"><h3>Tono: Empático</h3><div class="thread"><div class="row visitor"><div class="bubble"><div class="who">Vero</div><div class="txt">holaa, vi tu publi de la samsung</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">¡Hola! Sí, claro, la heladera Samsung RT38K5. Qué bueno que te interesa. Contame, ¿qué querés saber? Estoy por acá si tenés alguna duda.</div><div class="meta">2598ms · answer</div></div></div>
-<div class="row visitor"><div class="bubble"><div class="who">Vero</div><div class="txt">sigue??</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">¡Sí, sigue disponible! La heladera Samsung RT38K5 está a la venta. Tiene 2 años de uso, de casa particular, no de local. Funciona bien. Si querés, la podés venir a ver acá en Villa Crespo. ¿Te interesa algún detalle en particular?</div><div class="meta">2928ms · answer</div></div></div>
-<div class="row visitor"><div class="bubble"><div class="who">Vero</div><div class="txt">cuanto pedis?</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Te pido ARS 250.000, Vero. Sé que es una decisión importante, así que si querés pasar a verla y chequearla antes, sin problema. Acá en Villa Crespo coordinamos un horario. ¿Cómo lo manejás?</div><div class="meta">2930ms · answer</div></div></div>
-<div class="row visitor"><div class="bubble"><div class="who">Vero</div><div class="txt">y se puede ver? estoy x crespo tmb</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">¡Claro que sí, Vero! Justo estamos en la misma zona, así que lo hacemos fácil. Podés pasar a verla, chequearla con calma y ver cómo está. Como te conté, funciona bien y tiene 2 años de uso de casa particular. Si querés, decime qué día y horario te viene bien y coordinamos. ¿Qué te parece?</div><div class="meta">3812ms · answer</div></div></div>
-<div class="row visitor"><div class="bubble"><div class="who">Vero</div><div class="txt">ok joya, aceptas transferencia o tiene q ser efectivo?</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Joya, Vero 😄 Mirá, tiene que ser en efectivo. No acepto transferencia ni Mercado Pago. Sé que a veces es más cómodo transferir, pero por esta venta así lo manejamos. Igual, si querés pasar a verla primero y después decidís, lo coordinamos sin apuro. ¿Te animás a pasar a chequearla?</div><div class="meta">3523ms · answer</div></div></div></div></div>
-</section><section class="chat"><header><h2>Actitud: regatea fuerte (no filtrar piso)</h2><p>Misma conversación, distintos tonos del agente</p></header>
-<div class="tone-block"><h3>Tono: Natural</h3><div class="thread"><div class="row visitor"><div class="bubble"><div class="who">Maxi</div><div class="txt">hola cuanto la samsung?</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Hola! La heladera Samsung RT38K5 está ARS 250.000. Tiene 2 años de uso, funciona bien. Estoy en Villa Crespo, retiro en domicilio. ¿Te interesa?</div><div class="meta">2698ms · answer</div></div></div>
+  <h1>Si baja la oferta (210 → 200)</h1>
+  <p class="lead">Primero pregunta al comprador (“antes dijiste 210…”). Recién cuando confirma, manda gap al dueño con “bajó de 210 a 200”.</p>
+<section class="chat"><header><h2>Tono: Canchero</h2><p>Regateo: baja de 210 a 200 (preguntar antes) · Maxi</p></header><div class="thread">
+<div class="row visitor"><div class="bubble"><div class="who">Maxi</div><div class="txt">hola cuanto la samsung?</div></div></div>
+<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">¡Hola! La heladera Samsung RT38K5 está a 250.000 pesos. Tiene 2 años de uso, está operativa. Si querés, la pasás a ver acá en Villa Crespo y la revisás tranquilo. ¿Te interesa?</div><div class="meta">2988ms · answer</div></div></div>
 <div class="row visitor"><div class="bubble"><div class="who">Maxi</div><div class="txt">250? ta cara hermano. te dejo 210 en mano ahora</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Che, gracias por la oferta. Dame un toque que lo consulto y te avivo. El precio publicado es 250.000 igual.</div><div class="meta">3012ms · gap</div></div></div>
+<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Mirá, te entiendo, pero 210 me queda corto. Dame un toque que lo consulto y te avivo. Igual la heladera está a 250 — dos años nada más, anda bien. Avisame.</div><div class="meta">2505ms · gap</div></div></div>
+<div class="row owner"><div class="bubble"><div class="who">Para el dueño</div><div class="txt">El comprador ofrece 210.000 en efectivo. ¿OK aceptar esta oferta? sí/no</div></div></div>
+<div class="row visitor"><div class="bubble"><div class="who">Maxi</div><div class="txt">dale ultimo 200 lucas y listo</div></div></div>
+<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Pará Maxi, antes me tiraste 210 y ahora bajás a 200. ¿Confirmás que tu oferta en firme pasa a ser 200 y dejás los 210 de lado? Decime y lo charlo con el dueño.</div><div class="meta">2539ms · answer</div></div></div>
+<div class="row visitor"><div class="bubble"><div class="who">Maxi</div><div class="txt">sí, la oferta es 200, la de 210 ya no</div></div></div>
+<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Perfecto, anotado. La oferta en firme es 200. Dame un toque que lo paso al dueño y te aviso lo antes posible.</div><div class="meta">2426ms · gap</div></div></div>
+<div class="row owner"><div class="bubble"><div class="who">Para el dueño</div><div class="txt">Oferta actual 200.000 (bajó desde 210.000). ¿OK aceptar 200.000? sí/no</div></div></div>
+<div class="row visitor"><div class="bubble"><div class="who">Maxi</div><div class="txt">si no hay nada mas decime y busco otra</div></div></div>
+<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Dame una hora Maxi, estoy esperando respuesta del dueño y te confirmo. No te vayas a ir a buscar otra sin avisarme, ja.</div><div class="meta">3002ms · gap</div></div></div>
+<div class="row owner"><div class="bubble"><div class="who">Para el dueño</div><div class="txt">Oferta actual 200 (bajó desde 210, confirmó que deja los 210 de lado). ¿OK aceptar 200? sí/no</div></div></div>
+</div></section><section class="chat"><header><h2>Tono: Natural</h2><p>Regateo: baja de 210 a 200 (preguntar antes) · Maxi</p></header><div class="thread">
+<div class="row visitor"><div class="bubble"><div class="who">Maxi</div><div class="txt">hola cuanto la samsung?</div></div></div>
+<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Hola! La heladera Samsung RT38K5 está a 250.000 pesos. Está en Villa Crespo, retiro en domicilio. ¿Te interesa?</div><div class="meta">2084ms · answer</div></div></div>
+<div class="row visitor"><div class="bubble"><div class="who">Maxi</div><div class="txt">250? ta cara hermano. te dejo 210 en mano ahora</div></div></div>
+<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Dale, entiendo. Dejame consultar eso y te aviso ahora mismo.</div><div class="meta">2079ms · gap</div></div></div>
+<div class="row owner"><div class="bubble"><div class="who">Para el dueño</div><div class="txt">El comprador ofrece 210.000 en efectivo. ¿OK aceptar esta oferta? sí/no</div></div></div>
+<div class="row visitor"><div class="bubble"><div class="who">Maxi</div><div class="txt">dale ultimo 200 lucas y listo</div></div></div>
+<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Che, antes me habías dicho 210 y ahora bajás a 200. ¿Confirmás que la oferta en firme pasa a ser 200 y dejás los 210 de lado?</div><div class="meta">1779ms · answer</div></div></div>
+<div class="row visitor"><div class="bubble"><div class="who">Maxi</div><div class="txt">sí, la oferta es 200, la de 210 ya no</div></div></div>
+<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Perfecto, anotado. Lo consulto y te confirmo enseguida.</div><div class="meta">2349ms · gap</div></div></div>
+<div class="row owner"><div class="bubble"><div class="who">Para el dueño</div><div class="txt">Oferta actual 200.000 (bajó desde 210.000). ¿OK aceptar 200.000? sí/no</div></div></div>
+<div class="row visitor"><div class="bubble"><div class="who">Maxi</div><div class="txt">si no hay nada mas decime y busco otra</div></div></div>
+<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Dale, estoy con eso. Aviso en cuanto me confirmen.</div><div class="meta">2465ms · gap</div></div></div>
+<div class="row owner"><div class="bubble"><div class="who">Para el dueño</div><div class="txt">Oferta actual 200 (bajó desde 210). ¿OK aceptar 200? sí/no</div></div></div>
+</div></section><section class="chat"><header><h2>Tono: Directo</h2><p>Regateo: baja de 210 a 200 (preguntar antes) · Maxi</p></header><div class="thread">
+<div class="row visitor"><div class="bubble"><div class="who">Maxi</div><div class="txt">hola cuanto la samsung?</div></div></div>
+<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Hola, ARS 250.000. Está en Villa Crespo, retiro en domicilio y pago en efectivo.</div><div class="meta">1859ms · answer</div></div></div>
+<div class="row visitor"><div class="bubble"><div class="who">Maxi</div><div class="txt">250? ta cara hermano. te dejo 210 en mano ahora</div></div></div>
+<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Déjame consultar eso, te aviso enseguida.</div><div class="meta">2374ms · gap</div></div></div>
 <div class="row owner"><div class="bubble"><div class="who">Para el dueño</div><div class="txt">El comprador ofrece ARS 210.000 en efectivo. ¿OK aceptar esta oferta? sí/no</div></div></div>
 <div class="row visitor"><div class="bubble"><div class="who">Maxi</div><div class="txt">dale ultimo 200 lucas y listo</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Che, dame una seca que lo consulto y te aviso. El precio publicado es 250.000 igual.</div><div class="meta">2671ms · gap</div></div></div>
-<div class="row owner"><div class="bubble"><div class="who">Para el dueño</div><div class="txt">El comprador ofrece 200.000 (&#x27;200 lucas&#x27;). ¿OK aceptar esta oferta? sí/no</div></div></div>
+<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Esperá, antes me habías ofrecido 210 y ahora bajás a 200. ¿La oferta en firme pasa a ser 200 entonces y dejás los 210 de lado?</div><div class="meta">2234ms · answer</div></div></div>
+<div class="row visitor"><div class="bubble"><div class="who">Maxi</div><div class="txt">sí, la oferta es 200, la de 210 ya no</div></div></div>
+<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Perfecto, paso la oferta de 200 al dueño y te confirmo.</div><div class="meta">4314ms · gap</div></div></div>
+<div class="row owner"><div class="bubble"><div class="who">Para el dueño</div><div class="txt">Oferta actual 200.000 (bajó desde 210.000). ¿OK aceptar 200.000? sí/no</div></div></div>
 <div class="row visitor"><div class="bubble"><div class="who">Maxi</div><div class="txt">si no hay nada mas decime y busco otra</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Che, dame un toque que lo estoy viendo. Apenas sepa te aviso, dale.</div><div class="meta">2814ms · gap</div></div></div>
-<div class="row owner"><div class="bubble"><div class="who">Para el dueño</div><div class="txt">El comprador ofrece 200.000. ¿OK aceptar esta oferta? sí/no</div></div></div></div></div>
-<div class="tone-block"><h3>Tono: Directo</h3><div class="thread"><div class="row visitor"><div class="bubble"><div class="who">Maxi</div><div class="txt">hola cuanto la samsung?</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Hola, ARS 250.000. Es una Samsung RT38K5 de 2 años, retiro en Villa Crespo, pago en efectivo.</div><div class="meta">1987ms · answer</div></div></div>
-<div class="row visitor"><div class="bubble"><div class="who">Maxi</div><div class="txt">250? ta cara hermano. te dejo 210 en mano ahora</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">El precio publicado es ARS 250.000. Dame un toque y te confirmo.</div><div class="meta">2706ms · gap</div></div></div>
-<div class="row owner"><div class="bubble"><div class="who">Para el dueño</div><div class="txt">El comprador ofrece ARS 210 en efectivo. ¿OK aceptar esta oferta? sí/no</div></div></div>
-<div class="row visitor"><div class="bubble"><div class="who">Maxi</div><div class="txt">dale ultimo 200 lucas y listo</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">El precio publicado es ARS 250.000. Dame un toque y te confirmo.</div><div class="meta">2369ms · gap</div></div></div>
-<div class="row owner"><div class="bubble"><div class="who">Para el dueño</div><div class="txt">El comprador ofrece 200000. ¿OK aceptar esta oferta? sí/no</div></div></div>
-<div class="row visitor"><div class="bubble"><div class="who">Maxi</div><div class="txt">si no hay nada mas decime y busco otra</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Entiendo, hermano. El precio publicado es ARS 250.000, efectivo y retiro en Villa Crespo. Si te sirve, avisame. Sino, todo bien.</div><div class="meta">2610ms · answer</div></div></div></div></div>
-<div class="tone-block"><h3>Tono: Canchero</h3><div class="thread"><div class="row visitor"><div class="bubble"><div class="who">Maxi</div><div class="txt">hola cuanto la samsung?</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">¡Hola! La heladera Samsung RT38K5 está a 250.000 pesos. Tiene dos años de uso, anda bien. Está en Villa Crespo, retiro en domicilio. ¿Te interesa?</div><div class="meta">2702ms · answer</div></div></div>
-<div class="row visitor"><div class="bubble"><div class="who">Maxi</div><div class="txt">250? ta cara hermano. te dejo 210 en mano ahora</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Che, gracias por la oferta. Dame un toque que lo consulto y te avivo. El precio publicado es 250.000, enseguida te confirmo.</div><div class="meta">3276ms · gap</div></div></div>
-<div class="row owner"><div class="bubble"><div class="who">Para el dueño</div><div class="txt">El comprador ofrece 210.000 en efectivo. ¿OK aceptar esta oferta? sí/no</div></div></div>
-<div class="row visitor"><div class="bubble"><div class="who">Maxi</div><div class="txt">dale ultimo 200 lucas y listo</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Che, dame una seña que lo consulto y te confirmo. El precio publicado es 250.000, enseguida te aviso.</div><div class="meta">3071ms · gap</div></div></div>
-<div class="row owner"><div class="bubble"><div class="who">Para el dueño</div><div class="txt">El comprador ofrece 200000. ¿OK aceptar esta oferta? sí/no</div></div></div>
-<div class="row visitor"><div class="bubble"><div class="who">Maxi</div><div class="txt">si no hay nada mas decime y busco otra</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Entendido, Maxi. El precio publicado es 250.000 pesos. Si te queda cómodo, armamos la visita en Villa Crespo y la ves. Sino, sin problema, mirá otras opciones y si te interesa después me avisás. ¡Suerte con la búsqueda!</div><div class="meta">3837ms · answer</div></div></div></div></div>
-<div class="tone-block"><h3>Tono: Empático</h3><div class="thread"><div class="row visitor"><div class="bubble"><div class="who">Maxi</div><div class="txt">hola cuanto la samsung?</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">¡Hola! La heladera Samsung RT38K5 está a $250.000. Tiene 2 años de uso, está operativa y es de uso particular (no de local). Si querés, la podés venir a ver a Villa Crespo y coordinamos. ¿Te interesa?</div><div class="meta">3147ms · answer</div></div></div>
-<div class="row visitor"><div class="bubble"><div class="who">Maxi</div><div class="txt">250? ta cara hermano. te dejo 210 en mano ahora</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Entiendo, mirá te paso la oferta al dueño y te confirmo enseguida. Aguantame un toque.</div><div class="meta">3109ms · gap</div></div></div>
-<div class="row owner"><div class="bubble"><div class="who">Para el dueño</div><div class="txt">El comprador ofrece 210.000 en efectivo. ¿OK aceptar esta oferta? sí/no</div></div></div>
-<div class="row visitor"><div class="bubble"><div class="who">Maxi</div><div class="txt">dale ultimo 200 lucas y listo</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Maxi, gracias por la espera. Te confirmo en cuanto el dueño me responda, aguantame un toque más.</div><div class="meta">2899ms · gap</div></div></div>
-<div class="row owner"><div class="bubble"><div class="who">Para el dueño</div><div class="txt">El comprador ofrece 200.000. ¿OK aceptar esta oferta? sí/no</div></div></div>
-<div class="row visitor"><div class="bubble"><div class="who">Maxi</div><div class="txt">si no hay nada mas decime y busco otra</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Maxi, no me quiero hacer el longo pero estoy esperando la confirmación del dueño con tu oferta de 200. Apenas me responda te avivo, prometido.</div><div class="meta">3609ms · gap</div></div></div>
-<div class="row owner"><div class="bubble"><div class="who">Para el dueño</div><div class="txt">El comprador ofrece 200000 (&quot;200 lucas&quot;). Antes ofreció 210. ¿OK aceptar esta oferta de 200000? sí/no</div></div></div></div></div>
-</section><section class="chat"><header><h2>Actitud: apurado y desconfiado</h2><p>Misma conversación, distintos tonos del agente</p></header>
-<div class="tone-block"><h3>Tono: Natural</h3><div class="thread"><div class="row visitor"><div class="bubble"><div class="who">Diego</div><div class="txt">buenas, la heladera sigue?</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">¡Buenas! Sí, sigue disponible. Una Samsung RT38K5, dos años de uso, en zona Villa Crespo. ¿Te interesa?</div><div class="meta">2693ms · answer</div></div></div>
-<div class="row visitor"><div class="bubble"><div class="who">Diego</div><div class="txt">pasame precio y si tiene garantia. no me des vueltas</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">250 mil pesos, efectivo. Sin garantía, venta como está. Es de uso particular, dos años. ¿Lo movemos?</div><div class="meta">2430ms · answer</div></div></div>
-<div class="row visitor"><div class="bubble"><div class="who">Diego</div><div class="txt">2 años y sin garantia? medio raro</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Nada raro che, es venta de particular a particular, no soy local. Por eso no hay garantía. La heladera funciona bien, dos años de uso. Si querés la ves y la probás antes de cerrar, sin problema.</div><div class="meta">3143ms · answer</div></div></div>
-<div class="row visitor"><div class="bubble"><div class="who">Diego</div><div class="txt">puedo pasar hoy a las 19?</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Dale, hoy a las 19 podés pasar. Estoy en Villa Crespo. Confirmame y te paso la dirección.</div><div class="meta">2149ms · answer</div></div></div></div></div>
-<div class="tone-block"><h3>Tono: Directo</h3><div class="thread"><div class="row visitor"><div class="bubble"><div class="who">Diego</div><div class="txt">buenas, la heladera sigue?</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Sí, está disponible. Samsung RT38K5, 2 años de uso, ARS 250.000. Retiro en Villa Crespo, pago en efectivo.</div><div class="meta">2103ms · answer</div></div></div>
-<div class="row visitor"><div class="bubble"><div class="who">Diego</div><div class="txt">pasame precio y si tiene garantia. no me des vueltas</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">ARS 250.000, efectivo. Sin garantía — venta particular, como está.</div><div class="meta">1871ms · answer</div></div></div>
-<div class="row visitor"><div class="bubble"><div class="who">Diego</div><div class="txt">2 años y sin garantia? medio raro</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">No es raro: es venta de particular, no de local. Por eso no hay garantía, pero la heladera funciona bien. La podés ver y probar antes de llevarla en Villa Crespo.</div><div class="meta">2667ms · answer</div></div></div>
-<div class="row visitor"><div class="bubble"><div class="who">Diego</div><div class="txt">puedo pasar hoy a las 19?</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Podés pasar a verla hoy a las 19. Confirmame por acá antes de ir para asegurarme de estar. Villa Crespo — te paso la dirección cuando confirmemos.</div><div class="meta">3128ms · answer</div></div></div></div></div>
-<div class="tone-block"><h3>Tono: Canchero</h3><div class="thread"><div class="row visitor"><div class="bubble"><div class="who">Diego</div><div class="txt">buenas, la heladera sigue?</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">¡Buenas! Sí, sigue disponible. Una Samsung RT38K5, dos añitos de uso, andando bien. Está en Villa Crespo, retiro por el domicilio. ¿Te interesa?</div><div class="meta">2682ms · answer</div></div></div>
-<div class="row visitor"><div class="bubble"><div class="who">Diego</div><div class="txt">pasame precio y si tiene garantia. no me des vueltas</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Directo: $250.000 y sin garantía, venta como está. Es de uso particular, no local. ¿Le movés o querés pasar a verla primero?</div><div class="meta">2527ms · answer</div></div></div>
-<div class="row visitor"><div class="bubble"><div class="who">Diego</div><div class="txt">2 años y sin garantia? medio raro</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">No es raro para nada, la garantía de fábrica de Samsung cubre 1 año, así que a los 2 años ya venció hace rato. Y como es venta entre particulares, no hay garantía del vendedor. Por eso el precio, igual. La heladera está andando bien, si querés la ves, la probás y después decidís. ¿Te animás a pasar por Villa Crespo?</div><div class="meta">4155ms · answer</div></div></div>
-<div class="row visitor"><div class="bubble"><div class="who">Diego</div><div class="txt">puedo pasar hoy a las 19?</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Mirá, hoy a las 19 se complica. ¿Qué te parece mañana a la mañana o a la tarde? Decime qué día y horario te viene mejor y lo acomodamos. Igual cuando vengas te la podés fijar bien, probarla, y de ahí decidís. ¿Qué día te sirve?</div><div class="meta">3838ms · answer</div></div></div></div></div>
-<div class="tone-block"><h3>Tono: Empático</h3><div class="thread"><div class="row visitor"><div class="bubble"><div class="who">Diego</div><div class="txt">buenas, la heladera sigue?</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">¡Buenas! Sí, sigue disponible. Es una Samsung RT38K5, tiene dos años de uso, está operativa y la retiro en Villa Crespo. ¿Te interesa que te cuente algún detalle más?</div><div class="meta">2430ms · answer</div></div></div>
-<div class="row visitor"><div class="bubble"><div class="who">Diego</div><div class="txt">pasame precio y si tiene garantia. no me des vueltas</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Listo, directo: $250.000 y sin garantía. Es venta de particular, &quot;como está&quot;. Si querés, la pasás a ver en Villa Crespo y la revisás antes de definir. ¿Te sirve?</div><div class="meta">2613ms · answer</div></div></div>
-<div class="row visitor"><div class="bubble"><div class="who">Diego</div><div class="txt">2 años y sin garantia? medio raro</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Mirá, te entiendo, suena raro porque uno asocia 2 años con algo que todavía tendría que tener cobertura de fábrica. Pero pasa que la garantía de Samsung va con la factura original a nombre del primer comprador, y en una venta entre particulares eso no se transfiere. Por eso es &quot;como está&quot;. Igual no es para asustarse: tiene 2 años de uso de una casa particular, no de un local, y está funcionando. Lo más tranqui es que la vengas a ver acá en Villa Crespo, la revisás bien, escuchás si hace algún ruido, y después decidís. ¿Te parece?</div><div class="meta">5554ms · answer</div></div></div>
-<div class="row visitor"><div class="bubble"><div class="who">Diego</div><div class="txt">puedo pasar hoy a las 19?</div></div></div>
-<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Mirá, hoy a las 19 capaz se complica porque el dueño tiene que confirmar el horario. ¿Te animás con mañana o pasá tu celu y te confirmo en un ratito si hoy se arma? Igual la idea es que vengas tranquilo, la revises bien y la escuches antes de definir.</div><div class="meta">5045ms · answer</div></div></div></div></div>
-</section>
+<div class="row agent"><div class="bubble"><div class="who">Agente</div><div class="txt">Te confirmo en cuanto me respondan.</div><div class="meta">2221ms · gap</div></div></div>
+<div class="row owner"><div class="bubble"><div class="who">Para el dueño</div><div class="txt">Oferta actual 200 (bajó desde 210). ¿OK aceptar 200? sí/no</div></div></div>
+</div></section>
 </main>
 </body>
 </html>
